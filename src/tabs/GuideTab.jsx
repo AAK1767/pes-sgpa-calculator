@@ -146,7 +146,8 @@ export default function GuideTab({ setShowToffeeModal }) {
           </Topic>
 
           <Topic title="Saving, privacy and shortcuts">
-            <p>Your data is saved in your browser. Close the tab or restart your laptop and your marks are still there. There&apos;s no login, and nothing is collected or sent anywhere.</p>
+            <p>The calculator saves marks and settings in your browser. Export a JSON backup to transfer subjects, marks, GPA history and targets, saved exam plans, attendance plans and display preferences.</p>
+            <p>Backups exclude the PESU Academy sign-in and cached portal data. Sign in again to sync a timetable after restoring a class plan.</p>
             <div className="inset max-w-xs space-y-1.5 p-3 text-sm">
               <div className="flex justify-between"><span>Undo</span> <Kbd>Ctrl+Z</Kbd></div>
               <div className="flex justify-between"><span>Redo</span> <Kbd>Ctrl+Y</Kbd></div>

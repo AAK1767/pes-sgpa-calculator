@@ -66,7 +66,7 @@ function SemesterSummary({ sgpa, targetSgpa, metrics, gradeDistribution, GradeMa
 }
 
 // One mark entry: "score / max" with the component name and its weight.
-function MarkField({ label, weight, scoreValue, maxValue, scoreMax, onScore, onMax, emphasised, wide }) {
+function MarkField({ scoreId, label, weight, scoreValue, maxValue, scoreMax, onScore, onMax, emphasised, wide }) {
   return (
     <div className={`rounded-md border bg-canvas/60 p-2 sm:p-3 ${wide ? 'col-span-2 sm:col-span-1' : ''} ${emphasised ? 'border-accent/40' : 'border-line'}`}>
       <div className="mb-1 flex items-baseline justify-between gap-1.5 sm:mb-1.5">
@@ -75,6 +75,7 @@ function MarkField({ label, weight, scoreValue, maxValue, scoreMax, onScore, onM
       </div>
       <div className="flex items-center gap-1">
         <input
+          id={scoreId}
           type="number"
           inputMode="decimal"
           min="0"
@@ -113,6 +114,7 @@ export default function SubjectsTab({
   subjects,
   marks,
   expandedSubject,
+  marksOnlySubject,
   setExpandedSubject,
   undoStack,
   redoStack,
@@ -355,6 +357,7 @@ export default function SubjectsTab({
             const isaTotalDisplay = Math.ceil(finalIsa.total).toString();
             const isaMaxDisplay = formatIsaValue(finalIsa.max);
             const isExpanded = expandedSubject === subject.id;
+            const showMarks = isCards || isExpanded || marksOnlySubject === subject.id;
             const hasLabComponent = subject.hasLab || ((weights?.lab ?? 0) > 0);
             const hasAssignmentComponent = subject.hasAssignment || (weights?.assignment > 0);
             const showTotalWeight = hasLabComponent && totalWeight > 100;
@@ -399,8 +402,13 @@ export default function SubjectsTab({
                 {showTotalWeight && <div className="num mt-1 text-xs text-ink-3">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</div>}
               </>
             );
-            const gradeBadge = complete ? (
-              <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`} aria-label={'Grade ' + gradeInfo.grade}>{gradeInfo.grade}</span>
+            const gradeBadge = enteredCount > 0 ? (
+              <span className="flex flex-col items-center" title={complete ? 'Final grade' : 'Grade from entered marks only'}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`}>
+                  {gradeInfo.grade}
+                </span>
+                {!complete && <span className="mt-0.5 text-xs text-ink-3">So far</span>}
+              </span>
             ) : null;
 
             return (
@@ -443,8 +451,8 @@ export default function SubjectsTab({
                 <button
                   type="button"
                   className={`${isCards ? 'hidden' : 'flex'} w-full items-center justify-between gap-3 p-3 text-left md:p-4`}
-                  onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}
-                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedSubject(showMarks ? null : subject.id)}
+                  aria-expanded={showMarks}
                 >
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base">{subject.name}</h3>
@@ -461,12 +469,12 @@ export default function SubjectsTab({
                       {scoreDisplay}
                     </div>
                     {gradeBadge}
-                    <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${showMarks ? 'rotate-180' : ''}`} />
                   </div>
                 </button>
 
                 {/* Expanded content */}
-                {(isExpanded || isCards) && (
+                {showMarks && (
                   <div className="space-y-4 border-t border-line p-3 md:p-4">
                     {/* Mark inputs */}
                     <div className={isCards
@@ -476,6 +484,7 @@ export default function SubjectsTab({
                       {slots.map((slot, slotIdx) => (
                         <MarkField
                           key={slot.key}
+                          scoreId={`subject-mark-${subject.id}-${slot.key}`}
                           wide={slots.length % 2 === 1 && slotIdx === slots.length - 1}
                           label={slot.label}
                           weight={slot.weight}
@@ -504,7 +513,7 @@ export default function SubjectsTab({
                       </button>
                     )}
 
-                    {(!isCards || isExpanded) && (
+                    {isExpanded && (
                     <>
                     {/* Result summary */}
                     <div className="inset space-y-3 p-3 text-sm">

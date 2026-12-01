@@ -9,6 +9,7 @@ function Chevron() {
 }
 
 export default function ReverseTab({
+  onOpenMark,
   subjects,
   marks,
   lockedSubjects,
@@ -284,11 +285,10 @@ export default function ReverseTab({
       {/* Minimum table */}
       <section className="panel panel-pad space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-ink">Minimum ESA scores for every grade</h2>
-          <p className="text-sm text-ink-2">A quick reference for each subject.</p>
+          <h2 className="text-base font-semibold text-ink">Marks needed by grade</h2>
         </div>
 
-        <GradeRequirementsTable rows={minimumPassingTable} className="" />
+        <GradeRequirementsTable rows={minimumPassingTable} marks={marks} onOpenMark={onOpenMark} className="" />
       </section>
     </div>
   );

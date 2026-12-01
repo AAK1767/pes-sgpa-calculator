@@ -287,6 +287,27 @@ describe("buildImportPlan", () => {
     expect(mathDef.fields.isa1).toBe("32");
   });
 
+  it("estimates the minimum safe ESA for a published final grade", () => {
+    const { rebuild: [item] } = buildImportPlan({ finalSem: { subjects: [finalMath] } });
+    expect(item.esaEstimate).toBe(true);
+    expect(item.fields).toMatchObject({ esa: 82, esaMax: 100 });
+  });
+
+  it("preserves numeric ESA marks and leaves provisional or unreproducible grades blank", () => {
+    const numeric = { ...finalMath, components: [{ label: "ESA", score: 0, max: 75 }] };
+    const { rebuild: [actual] } = buildImportPlan({ finalSem: { subjects: [numeric] } });
+    expect(actual.fields).toMatchObject({ esa: 0, esaMax: 75 });
+    expect(actual.esaEstimate).toBeUndefined();
+
+    const provisionalSem = { subjects: [{ ...finalMath, grade: "A" }] };
+    expect(buildImportPlan({ provisionalSem }).rebuild[0].fields.esa).toBeUndefined();
+
+    const incomplete = { ...finalMath, components: [{ label: "ESA", grade: "A" }] };
+    const { rebuild: [unavailable] } = buildImportPlan({ finalSem: { subjects: [incomplete] } });
+    expect(unavailable.fields.esa).toBeUndefined();
+    expect(unavailable.esaEstimateUnavailable).toBe(true);
+  });
+
   it("uses matching preset weights instead of portal credit defaults", () => {
     const portalSubjects = [
       {

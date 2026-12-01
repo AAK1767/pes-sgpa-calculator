@@ -1,27 +1,103 @@
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { GRADE_TABLE_KEY } from '../utils/backup';
+
+function MissingMarks({ subject, entry, isa2, onOpenMark }) {
+  if (isa2 && (subject.hasIsa2 === false || subject.isa2Entered)) return null;
+
+  const assessments = [
+    ['isa1', 'ISA 1', subject.hasIsa1 !== false],
+    ['isa2', 'ISA 2', !isa2 && subject.hasIsa2 !== false],
+    ['assignment', 'Assignment', subject.hasAssignment],
+    ['lab', 'Lab', subject.hasLab],
+  ];
+  const missing = assessments
+    .filter(([field, , enabled]) => enabled && (entry?.[field] == null || entry[field] === ''));
+
+  return missing.length > 0 && (
+    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-3">
+      <span>Enter marks for</span>
+      {missing.map(([field, defaultLabel]) => {
+        const label = subject.customConfig?.labels?.[field] || defaultLabel;
+        return (
+          <button key={field} type="button" aria-label={`Enter ${label} marks for ${subject.name}`}
+            className="py-0.5 text-accent underline underline-offset-2"
+            onClick={() => onOpenMark(subject.id, field)}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Unreachable() {
+  return (
+    <span className="text-sm text-bad">
+      <span className="hidden md:inline">Unreachable</span>
+      <span className="md:hidden"><span aria-hidden="true">×</span><span className="sr-only">Unreachable</span></span>
+    </span>
+  );
+}
 
 const grades = [['E', 40], ['D', 50], ['C', 60], ['B', 70], ['A', 80], ['S', 90]];
+const assessments = ['ESA', 'ISA 2'];
+const defaultSelection = { exam: 'ESA', esaGrade: 'A', isa2Grade: 'D' };
 
-export default function GradeRequirementsTable({ rows, className = '' }) {
-  const [selected, setSelected] = useState('A');
+function loadSelection() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRADE_TABLE_KEY));
+    if (!saved) return defaultSelection;
+    return {
+      exam: assessments.includes(saved.exam) ? saved.exam : defaultSelection.exam,
+      esaGrade: saved.esaGrade === 'all' || grades.some(([grade]) => grade === saved.esaGrade)
+        ? saved.esaGrade : defaultSelection.esaGrade,
+      isa2Grade: ['E', 'D', 'all'].includes(saved.isa2Grade) ? saved.isa2Grade : defaultSelection.isa2Grade,
+    };
+  } catch {
+    return defaultSelection;
+  }
+}
+
+export default function GradeRequirementsTable({ rows, marks, onOpenMark, className = '' }) {
+  const [selection, setSelection] = useState(loadSelection);
+  const { exam } = selection;
+  const isa2 = exam === 'ISA 2';
+  const gradeField = isa2 ? 'isa2Grade' : 'esaGrade';
+  const selected = selection[gradeField];
+
+  const updateSelection = (next) => {
+    setSelection(next);
+    try {
+      localStorage.setItem(GRADE_TABLE_KEY, JSON.stringify(next));
+    } catch {
+      // The table remains usable when browser storage is unavailable.
+    }
+  };
+  const visibleGrades = isa2 ? grades.slice(0, 2) : grades;
   const columnClass = grade => selected === 'all' || selected === grade ? 'text-center' : 'hidden text-center md:table-cell';
   return (
     <div className={'space-y-3 ' + className}>
+      <div className="seg" role="group" aria-label="Assessment">
+        {assessments.map(name => <button key={name} type="button" className="seg-item"
+          aria-pressed={exam === name} onClick={() => updateSelection({ ...selection, exam: name })}>{name}</button>)}
+      </div>
+      {isa2 && <p className="text-xs text-ink-3">
+        Shows the ISA 2 score needed for E or D before the ESA. Missing lab and assignment marks count as full marks.
+      </p>}
       <label className="flex items-center gap-3 text-sm md:hidden">Target grade
-        <select className="input w-auto" value={selected} onChange={event => setSelected(event.target.value)}>
-          {grades.map(([grade, cutoff]) => <option key={grade} value={grade}>{grade} ({cutoff})</option>)}
+        <select className="input w-auto" value={selected} onChange={event => updateSelection({ ...selection, [gradeField]: event.target.value })}>
+          {visibleGrades.map(([grade, cutoff]) => <option key={grade} value={grade}>{grade} ({cutoff})</option>)}
           <option value="all">All grades</option>
         </select>
       </label>
       <div className="overflow-x-auto">
-      <table className={selected === 'all' ? 'table-clean min-w-[42rem] md:min-w-0' : 'table-clean'}>
+      <table className={selected === 'all' && !isa2 ? 'table-clean min-w-[42rem] md:min-w-0' : 'table-clean'}>
         <thead>
           <tr>
             <th scope="col" className="sticky left-0 bg-surface md:static">Subject</th>
-            {grades.map(([grade, cutoff]) => (
-              <th key={grade} scope="col" className={columnClass(grade)}>
-                {selected !== 'all' && <span className="md:hidden">ESA needed</span>}
+            {visibleGrades.map(([grade, cutoff]) => (
+              <th key={grade} scope="col" className={columnClass(grade) + ' !text-center'}>
+                {selected !== 'all' && <span className="md:hidden">{exam} needed</span>}
                 <span className={selected === 'all' ? '' : 'hidden md:inline'}>{grade} ({cutoff})</span>
               </th>
             ))}
@@ -32,32 +108,24 @@ export default function GradeRequirementsTable({ rows, className = '' }) {
             <tr key={sub.id}>
               <td className="sticky left-0 max-w-[40vw] bg-surface md:static md:max-w-none">
                 <div className="break-words font-medium" title={sub.name}>{sub.name}</div>
-                <div className="text-xs text-ink-3">{sub.credits} credits &middot; ESA out of {sub.esaMax}</div>
+                <div className="text-xs text-ink-3">{sub.credits} credits &middot; {isa2 && sub.hasIsa2 === false ? 'No ISA 2' : exam + ' out of ' + (isa2 ? sub.isa2Max : sub.esaMax)}</div>
+                <MissingMarks subject={sub} entry={marks[sub.id]} isa2={isa2} onOpenMark={onOpenMark} />
               </td>
 
-              {grades.map(([grade]) => {
+              {visibleGrades.map(([grade]) => {
                 const req = sub.gradeRequirements.find((g) => g.grade === grade);
-                const isa2MiniLine = req?.showIsa2Needed ? (
-                  req.isa2Needed === null ? (
-                    <div className="text-xs leading-none text-bad">ISA 2: not possible</div>
-                  ) : (
-                    <div className="num text-xs leading-none text-ink-3">ISA 2: {req.isa2Needed}/{req.isa2Max}</div>
-                  )
-                ) : null;
                 return (
                   <td key={grade} className={columnClass(grade)}>
-                    {!req?.possible ? (
-                      <div className="space-y-1">
-                        <X className="mx-auto h-4 w-4 text-bad" aria-label="Not possible" />
-                        {isa2MiniLine}
-                      </div>
-                    ) : req.alreadyAchieved ? (
-                      <div className="space-y-1">
-                        <Check className="mx-auto h-4 w-4 text-good" aria-label="Already achieved" />
-                        {isa2MiniLine}
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
+                    <div className="space-y-1">
+                      {!req ? <span className="text-xs text-ink-3">Grade unavailable</span>
+                        : isa2 ? (
+                          <span className="num text-sm">
+                            {sub.hasIsa2 === false ? 'N/A' : sub.isa2Entered ? 'Entered' : req.isa2Needed ?? <Unreachable />}
+                          </span>
+                        )
+                        : !req.possible ? <Unreachable />
+                        : req.alreadyAchieved ? <span className="text-sm text-good">0</span>
+                        : <>
                         <span className={`num font-semibold ${req.requiresRounding || req.hard ? 'text-warn' : 'text-ink'}`}>
                           {req.requiredEsa}
                           {req.requiresRounding && '*'}
@@ -65,9 +133,8 @@ export default function GradeRequirementsTable({ rows, className = '' }) {
                         {req.minimumEsa !== null && req.minimumEsa < req.requiredEsa && (
                           <div className="num text-xs text-ink-3">({req.minimumEsa})</div>
                         )}
-                        {isa2MiniLine}
-                      </div>
-                    )}
+                        </>}
+                    </div>
                   </td>
                 );
               })}
@@ -77,12 +144,10 @@ export default function GradeRequirementsTable({ rows, className = '' }) {
       </table>
       </div>
 
-      <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-ink-3">
-        <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-good" /> Already achieved</span>
-        <span className="flex items-center gap-1"><X className="h-3.5 w-3.5 text-bad" /> Not possible</span>
-        <span><span className="font-medium text-warn">Amber</span> = above 75, or needs rounding luck (*)</span>
-        <span><span className="num">(xx)</span> best case with rounding</span>
-      </div>
+      <p className={isa2 ? "text-xs text-ink-3 md:hidden" : "text-xs text-ink-3"}>
+        <span className="md:hidden">× means the grade is unreachable.{!isa2 && ' '}</span>
+        {!isa2 && 'Parentheses show the minimum with rounding.'}
+      </p>
     </div>
   );
 }

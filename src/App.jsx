@@ -10,6 +10,7 @@ import CgpaTab from './tabs/CgpaTab';
 import GuideTab from './tabs/GuideTab';
 import PesuAcademyTab from './tabs/PesuAcademyTab';
 import { trackEvent, setUserProperties } from './utils/analytics';
+import { isRecord, makeBackup, readBackup, restoreBackup } from './utils/backup';
 import { AppHeader, MobileNav } from './components/AppNav';
 import { ToffeeModal, FeedbackModal } from './components/SupportModals';
 import { NAV_ITEMS } from './constants/navigation';
@@ -286,6 +287,8 @@ export default function PES_Universal_Calculator() {
   });
   const [subjectView, setSubjectView] = useState('marks');
   const [expandedSubject, setExpandedSubject] = useState(null);
+  const [marksOnlySubject, setMarksOnlySubject] = useState(null);
+  const pendingMarkInput = useRef(null);
 
   const [activeTab, setActiveTab] = useState(() => {
     const hash = window.location.hash.replace('#/', '');
@@ -316,6 +319,22 @@ export default function PES_Universal_Calculator() {
 
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  const openMarkInput = (subjectId, field) => {
+    pendingMarkInput.current = `subject-mark-${subjectId}-${field}`;
+    setExpandedSubject(null);
+    setMarksOnlySubject(subjectId);
+    setSubjectView('marks');
+    window.location.hash = '#/subjects';
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'subjects' || !pendingMarkInput.current) return;
+    const input = document.getElementById(pendingMarkInput.current);
+    pendingMarkInput.current = null;
+    input?.scrollIntoView({ block: 'center' });
+    input?.focus({ preventScroll: true });
+  }, [activeTab]);
 
   const [reverseEsaMode, setReverseEsaMode] = useState('safe');
   const [lockedSubjects, setLockedSubjects] = useState(() => {
@@ -545,8 +564,8 @@ export default function PES_Universal_Calculator() {
   //     { subject, name, fields }, credits/structure derived from the course
   //     code), reset marks/locks/shuffle (used when nothing matches, so we clear
   //     and import the semester as a fresh client-only set).
-  // `fields` holds ISA/assignment/lab scores paired with their maxes (ESA is a
-  // letter grade and never included). Snapshots for undo first, so the student
+  // `fields` holds imported marks and their maxima, including final ESA estimates.
+  // Snapshots for undo first, so the student
   // can revert the whole import from the Subjects tab. Returns the count changed.
   // A bare array is still accepted (treated as merge fills) for back-compat.
   const importResultsToSubjects = (payload) => {
@@ -906,10 +925,12 @@ export default function PES_Universal_Calculator() {
     }
   };
 
-  const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
   const normalizeSubject = (subject, index) => {
-    const base = isPlainObject(subject) ? subject : {};
+    const base = subject;
+    const numberOr = (value, fallback) => {
+      const parsed = parseFloat(value);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
     const hasAssignment = base.hasAssignment ?? true;
     const hasLab = base.hasLab ?? false;
 
@@ -920,10 +941,10 @@ export default function PES_Universal_Calculator() {
       credits: parseFloat(base.credits) || 4,
       hasAssignment,
       hasLab,
-      isaWeight: parseFloat(base.isaWeight) || 20,
-      assignmentWeight: parseFloat(base.assignmentWeight) || (hasAssignment ? 10 : 0),
-      labWeight: parseFloat(base.labWeight) || (hasLab ? 20 : 0),
-      esaWeight: parseFloat(base.esaWeight) || 50,
+      isaWeight: numberOr(base.isaWeight, 20),
+      assignmentWeight: numberOr(base.assignmentWeight, hasAssignment ? 10 : 0),
+      labWeight: numberOr(base.labWeight, hasLab ? 20 : 0),
+      esaWeight: numberOr(base.esaWeight, 50),
       isa1Max: parseFloat(base.isa1Max) || 40,
       isa2Max: parseFloat(base.isa2Max) || 40,
       assignmentMax: parseFloat(base.assignmentMax) || 10,
@@ -934,12 +955,13 @@ export default function PES_Universal_Calculator() {
 
   // --- Export/Import Functions ---
   const exportData = useCallback(() => {
-    const data = {
-      subjects,
-      marks,
-      exportedAt: new Date().toISOString(),
-      version: '2.0'
-    };
+    let data;
+    try {
+      data = makeBackup(localStorage, subjects, marks);
+    } catch {
+      alert('Could not export the calculator backup.');
+      return;
+    }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -951,35 +973,43 @@ export default function PES_Universal_Calculator() {
     trackEvent('data_action', { type: 'export', subject_count: subjects.length });
   }, [marks, subjects]);
 
-  const importData = (event) => {
-    const file = event.target.files[0];
+  const importData = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files[0];
     if (!file) return;
+    input.value = '';
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
+    let backup;
+    try {
+      backup = readBackup(await file.text());
+    } catch {
+      alert('Invalid or unsupported calculator backup.');
+      return;
+    }
+
+    const restoredSubjects = backup.subjects.map(normalizeSubject);
+    const restoredMarks = Object.fromEntries(restoredSubjects
+      .filter(sub => isRecord(backup.marks?.[sub.id]))
+      .map(sub => [sub.id, clampEnteredMarks(sub, backup.marks[sub.id])]));
+
+    if (backup.settings) {
+      if (!window.confirm('Restore the subjects, marks and saved settings from this backup? The page will reload.')) return;
       try {
-        const data = JSON.parse(e.target.result);
-        const hasSubjects = Array.isArray(data.subjects) && data.subjects.length > 0;
-        const marksOk = data.marks === undefined || isPlainObject(data.marks);
-        if (hasSubjects && marksOk) {
-          saveStateForUndo();
-          const normalizedSubjects = data.subjects.map((s, idx) => normalizeSubject(s, idx));
-          setSubjects(normalizedSubjects);
-          setMarks(Object.fromEntries(normalizedSubjects.filter(sub => isPlainObject(data.marks?.[sub.id]))
-            .map(sub => [sub.id, clampEnteredMarks(sub, data.marks[sub.id])])));
-
-          alert('Data imported successfully!');
-
-          trackEvent('data_action', { type: 'import', subject_count: normalizedSubjects.length });
-        } else {
-          alert('Invalid backup file format');
-        }
+        restoreBackup(localStorage, { subjects: restoredSubjects, marks: restoredMarks, settings: backup.settings });
       } catch {
-        alert('Error reading backup file');
+        alert('Could not restore the backup to browser storage.');
+        return;
       }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
+      trackEvent('data_action', { type: 'import', subject_count: restoredSubjects.length });
+      window.location.reload();
+      return;
+    }
+
+    saveStateForUndo();
+    setSubjects(restoredSubjects);
+    setMarks(restoredMarks);
+    alert('Subjects and marks imported.');
+    trackEvent('data_action', { type: 'import', subject_count: restoredSubjects.length });
   };
 
   // --- Keyboard Shortcuts ---
@@ -1001,14 +1031,15 @@ export default function PES_Universal_Calculator() {
             break;
         }
       }
-      if (e.key === 'Escape' && expandedSubject) {
+      if (e.key === 'Escape' && (expandedSubject != null || marksOnlySubject != null)) {
         setExpandedSubject(null);
+        setMarksOnlySubject(null);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedSubject, undo, redo, exportData]);
+  }, [expandedSubject, marksOnlySubject, undo, redo, exportData]);
 
   // --- Calculations ---
   const getSubjectMetrics = useCallback((subject) => getSubjectMetricsPure(subject, marks), [marks]);
@@ -1574,9 +1605,12 @@ export default function PES_Universal_Calculator() {
       const esaMax = markMaximum(sub, marks[sub.id], 'esa');
       const activeMap = sub.customGradeMap || GradeMap;
 
+      const internalMarks = { [sub.id]: { ...marks[sub.id], esa: 0 } };
       const gradeRequirements = activeMap.slice(0, -1).map(g => {
         const result = getRequiredESAForGrade(sub, g.min, true);
-        const isa2Info = getRequiredISA2ForGrade(sub, g.min, { assumeFullForEmptyInternals: true });
+        const isa2Info = g.min <= 50 ? getRequiredISA2ForGradePure(
+          sub, g.min, { assumeFullForEmptyInternals: true }, internalMarks,
+        ) : null;
 
         return {
           grade: g.grade,
@@ -1600,6 +1634,8 @@ export default function PES_Universal_Calculator() {
       return {
         ...sub,
         esaMax,
+        isa2Max: markMaximum(sub, marks[sub.id], 'isa2'),
+        isa2Entered: marks[sub.id]?.isa2 != null && marks[sub.id].isa2 !== '',
         gradeRequirements,
         minimumToPass: passReq?.requiredEsa || 0,
         canPass: passReq?.possible || false
@@ -1740,7 +1776,11 @@ export default function PES_Universal_Calculator() {
             subjects={subjects}
             marks={marks}
             expandedSubject={expandedSubject}
-            setExpandedSubject={setExpandedSubject}
+            marksOnlySubject={marksOnlySubject}
+            setExpandedSubject={id => {
+              setMarksOnlySubject(null);
+              setExpandedSubject(id);
+            }}
             undoStack={undoStack}
             redoStack={redoStack}
             undo={undo}
@@ -1794,6 +1834,7 @@ export default function PES_Universal_Calculator() {
         {/* ==================== ANALYSIS TAB ==================== */}
         {activeTab === 'analysis' && (
           <AnalysisTab
+            onOpenMark={openMarkInput}
             themeClasses={themeClasses}
             targetSgpa={targetSgpa}
             setTargetSgpa={setTargetSgpa}
@@ -1815,6 +1856,7 @@ export default function PES_Universal_Calculator() {
         {/* ==================== REVERSE CALCULATOR TAB ==================== */}
         {activeTab === 'reverse' && (
           <ReverseTab
+            onOpenMark={openMarkInput}
             onCompareGrades={rows => {
               setManualGrades(Object.fromEntries(rows.map(row => [row.id, row.projectedGrade])));
               setSubjectView('plans');

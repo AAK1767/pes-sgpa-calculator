@@ -327,7 +327,7 @@ function AttendanceView({ att, timetable, calendar, onSendToPlanner }) {
 /* --------------------------------- Results -------------------------------- */
 
 // Human labels for the importable calculator fields.
-const FIELD_LABEL = { isa1: 'ISA 1', isa2: 'ISA 2', assignment: 'Assignment', lab: 'Lab' };
+const FIELD_LABEL = { isa1: 'ISA 1', isa2: 'ISA 2', assignment: 'Assignment', lab: 'Lab', esa: 'ESA' };
 
 // Read-only analytics: a proportional strip + chips of the grade spread for a
 // semester's subjects.
@@ -452,7 +452,7 @@ function UnmatchedNote({ title, items, tone }) {
 }
 
 function ImportDefinitionRow({ item }) {
-  const fieldKeys = ['isa1', 'isa2', 'assignment', 'lab'].filter((k) => item.fields[k] != null);
+  const fieldKeys = ['isa1', 'isa2', 'assignment', 'lab', 'esa'].filter((k) => item.fields[k] != null);
   const structure = item.subject.hasLab ? 'theory + lab' : 'theory';
   return (
     <div className="rounded-md border border-line p-2.5">
@@ -471,11 +471,12 @@ function ImportDefinitionRow({ item }) {
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {fieldKeys.map((key) => (
             <span key={key} className="rounded border border-line bg-raised px-1.5 py-0.5 text-xs text-ink-2">
-              {FIELD_LABEL[key]}: <span className="num font-semibold text-ink">{item.fields[key]}{item.fields[`${key}Max`] ? `/${item.fields[`${key}Max`]}` : ''}</span>
+              {key === 'esa' && item.esaEstimate ? 'Estimated ESA' : FIELD_LABEL[key]}: <span className="num font-semibold text-ink">{item.fields[key]}{item.fields[`${key}Max`] ? `/${item.fields[`${key}Max`]}` : ''}</span>
             </span>
           ))}
         </div>
       )}
+      {item.esaEstimateUnavailable && <p className="mt-1 text-xs text-ink-3">The imported internals cannot reproduce this grade with a safe ESA score.</p>}
       {item.labParts?.length > 0 && item.fields.lab == null && (
         <div className="mt-1 text-xs text-ink-3">Lab marks found ({item.labParts.join(' + ')}) but no lab slot was created.</div>
       )}
@@ -501,6 +502,8 @@ function ResultsImportPanel({ finalSem, provisionalSem, subjects, marks, onImpor
   if (!subjects || !onImportResults) return null;
 
   const rebuildCreates = plan.rebuild;
+  const hasPublishedGrades = rebuildCreates.some(item => item.esaEstimate || item.esaEstimateUnavailable);
+  const hasUnavailableEstimates = rebuildCreates.some(item => item.esaEstimateUnavailable);
 
   const doImport = () => {
     if (!rebuildCreates.length) return;
@@ -511,6 +514,10 @@ function ResultsImportPanel({ finalSem, provisionalSem, subjects, marks, onImpor
 
   return (
     <div className="mb-4">
+      {hasPublishedGrades && <p className="mb-2 text-xs text-ink-2">
+        For published final grades, a missing ESA mark is filled with the lowest safe score that reproduces the grade. This is an estimate.
+        {hasUnavailableEstimates && ' An ESA field stays blank when a safe score cannot reproduce the grade.'}
+      </p>}
       <button
         type="button"
         onClick={doImport}
@@ -544,7 +551,7 @@ function ResultsImportPanel({ finalSem, provisionalSem, subjects, marks, onImpor
         </summary>
         <div className="inset mt-2 space-y-3 p-3">
           <p className="text-xs leading-relaxed text-ink-3">
-            Subjects are matched by name. ISA and assignment numbers come from your results; the ESA stays a letter grade and isn&apos;t imported.
+            Subjects are matched by name. Available numeric marks come from your portal results.
           </p>
 
           {plan.preset && plan.preset.matched * 2 >= plan.rebuild.length && (

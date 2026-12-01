@@ -40,6 +40,7 @@ function Secured() {
 }
 
 export default function AnalysisTab({
+  onOpenMark,
   targetSgpa,
   setTargetSgpa,
   sgpaRange,
@@ -490,13 +491,12 @@ export default function AnalysisTab({
       <details className="disclosure panel">
         <summary className="p-4">
           <span className="text-left">
-            <span className="block text-sm font-semibold text-ink">Minimum ESA scores for every grade</span>
-            <span className="block text-xs font-normal text-ink-3">A quick reference for each subject</span>
+            <span className="block text-sm font-semibold text-ink">Marks needed by grade</span>
           </span>
           <Chevron />
         </summary>
 
-        <GradeRequirementsTable rows={minimumPassingTable} className="border-t border-line p-4" />
+        <GradeRequirementsTable rows={minimumPassingTable} marks={marks} onOpenMark={onOpenMark} className="border-t border-line p-4" />
       </details>
     </div>
   );

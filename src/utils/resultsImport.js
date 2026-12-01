@@ -1,4 +1,5 @@
-import { SemesterPresets } from '../constants/presets.js';
+import { getGradeInfo, getRequiredESAForGrade, getSubjectMetrics, markMaximum } from './calculations.js';
+import { GradeMap, SemesterPresets } from '../constants/presets.js';
 
 // Map PESU Academy portal results onto the calculator's Subjects tab, and
 // summarise a semester's grades for a read-only analytics panel.
@@ -7,7 +8,7 @@ import { SemesterPresets } from '../constants/presets.js';
 //   • FINAL results (the "getEsaAndIsaResult" view) carry the NUMERIC component
 //     marks — "ISA 1", "ISA 2", "Assignment" (each score /max), plus a derived
 //     "FINAL ISA" total and subject-specific components (e.g. "MATLAB 1/2"). ESA
-//     comes back only as a LETTER GRADE, never a number.
+//     is typically published as a letter grade.
 //   • PROVISIONAL results carry only a letter grade per subject (no numbers).
 // The user wasn't sure whether ISA marks would surface in the provisional tab,
 // the final tab, or both — so the extractor reads numeric components from BOTH
@@ -195,8 +196,14 @@ export function extractMarkFields(portalSubject, calcSubject = null) {
     if (!label) continue;
 
     if (RE_ESA.test(label)) {
-      esaGrade = comp.grade != null ? String(comp.grade) : (comp.score != null ? String(comp.score) : null);
-      continue; // ESA is a letter grade — never an importable number
+      const value = String(comp.score ?? comp.grade ?? '').trim();
+      if (/^\d+(?:\.\d+)?$/.test(value)) {
+        fields.esa = Number(value);
+        if (Number.isFinite(comp.max) && comp.max > 0) fields.esaMax = comp.max;
+      } else if (value) {
+        esaGrade = value;
+      }
+      continue;
     }
     if (RE_SKIP.test(label)) continue;
 
@@ -251,7 +258,7 @@ export function extractMarkFields(portalSubject, calcSubject = null) {
 
 // True when a fields object holds at least one importable numeric value.
 export function hasImportableFields(fields) {
-  return ['isa1', 'isa2', 'assignment', 'lab'].some((k) => fields[k] != null);
+  return ['isa1', 'isa2', 'assignment', 'lab', 'esa'].some((k) => fields[k] != null);
 }
 
 /* --------------------- credits & subject construction -------------------- */
@@ -517,16 +524,35 @@ export function buildImportPlan({ calcSubjects = [], finalSem = null, provisiona
       toCreateFallbackSubjects,
     ));
 
-  const rebuild = portalSubjects.map((ps) =>
-    portalSubjectToDefWithPreset(
+  const finalSubjectCount = finalSem?.subjects?.length ?? 0;
+  const rebuild = portalSubjects.map((ps, index) => {
+    const item = portalSubjectToDefWithPreset(
       ps,
       presetSubjects,
       rebuildPresetSubjects,
       allPresetSubjects,
       calcSubjects,
       rebuildFallbackSubjects,
-    )
-  );
+    );
+    if (index >= finalSubjectCount || item.fields.esa != null) return item;
+
+    // Final rows precede provisional-only rows. Check the estimated mark against
+    // the forward calculation before importing it.
+    const grade = GradeMap.find(g => g.grade === String(ps.esaGrade || item.esaGrade || '').trim().toUpperCase());
+    if (!grade) return item;
+
+    const subject = { ...item.subject, id: 0 };
+    const esaMax = markMaximum(subject, item.fields, 'esa');
+    const { safe } = getRequiredESAForGrade(subject, grade.min, true, {}, { 0: item.fields });
+    if (safe != null && subject.esaWeight > 0 && esaMax > 0) {
+      const fields = { ...item.fields, esa: safe, esaMax };
+      const { finalScore } = getSubjectMetrics(subject, { 0: fields });
+      if (getGradeInfo(finalScore, subject).grade === grade.grade) {
+        return { ...item, fields, esaEstimate: true };
+      }
+    }
+    return { ...item, esaEstimateUnavailable: true };
+  });
 
   return { matched, unmatchedPortal, unmatchedCalc, toCreate, rebuild, preset };
 }
