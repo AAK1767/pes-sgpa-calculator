@@ -68,7 +68,7 @@ export default function GuideTab({ setShowToffeeModal }) {
           {[
             ['Enter your marks', 'On Subjects, pick a preset for your cycle or semester, then open a subject and type in the marks you have.'],
             ['See what you need', 'On Analysis, see what to score in each ESA for a pass, an A or an S, and the path of least effort to your target.'],
-            ['Plan your SGPA', 'On Reverse Calc, set the SGPA you want and get the ESA score needed in every subject.'],
+            ['Plan your SGPA', 'On SGPA goal, set the SGPA you want and get the ESA score needed in every subject.'],
           ].map(([title, text], i) => (
             <li key={title} className="inset p-4">
               <div className="num flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink">{i + 1}</div>
@@ -86,9 +86,9 @@ export default function GuideTab({ setShowToffeeModal }) {
           <Topic title="Subjects">
             <p>This is where you enter marks. Each subject has settings tucked inside it.</p>
             <p><strong className="font-medium text-ink">Weights and credits.</strong> Open a subject and choose &ldquo;Edit subject details&rdquo;. The default is 50/50 between internals and the ESA, but you can change it, and change the credits (for example 2 for a lab) so the SGPA stays accurate.</p>
-            <p><strong className="font-medium text-ink">Custom grade cutoffs.</strong> If a hard subject gets a lowered S cutoff of 85, set it under &ldquo;Adjust grade cutoffs&rdquo;. Every page (Analysis, Reverse Calc) uses it.</p>
+            <p><strong className="font-medium text-ink">Custom grade cutoffs.</strong> If a hard subject gets a lowered S cutoff of 85, set it under &ldquo;Adjust grade cutoffs&rdquo;. Every page (Analysis, SGPA goal) uses it.</p>
             <p><strong className="font-medium text-ink">Presets.</strong> &ldquo;Load a preset&rdquo; fills in the subjects for a cycle or branch so you don&apos;t type them.</p>
-            <p><strong className="font-medium text-ink">Quick SGPA estimator.</strong> At the bottom of Subjects. Pick a hypothetical grade for each subject to see the SGPA. It&apos;s a sandbox and doesn&apos;t touch your marks.</p>
+            <p><strong className="font-medium text-ink">Compare exam plans.</strong> Open Subjects, choose Compare exam plans, and pick the grades for your first plan. Save it, adjust the grades, and save a second plan to compare SGPA and required ESA marks.</p>
           </Topic>
 
           <Topic title="Analysis">
@@ -99,7 +99,7 @@ export default function GuideTab({ setShowToffeeModal }) {
             <p><strong className="font-medium text-ink">Path to target.</strong> A step-by-step plan that upgrades the cheapest subjects first, for example &ldquo;score 45 in Chemistry to get an A&rdquo;.</p>
           </Topic>
 
-          <Topic title="Reverse Calc">
+          <Topic title="SGPA goal">
             <p>You set the SGPA (say 9.0) and it works out the marks you need.</p>
             <p><strong className="font-medium text-ink">Cheapest path (default).</strong> The fewest total marks to hit the target, even if that means 99 in one subject and 40 in another.</p>
             <p><strong className="font-medium text-ink">Shuffle.</strong> A different valid combination of grades.</p>
@@ -110,7 +110,7 @@ export default function GuideTab({ setShowToffeeModal }) {
 
           <Topic title="What is &ldquo;momentum&rdquo;?">
             <p>Most calculators treat an empty field (like ISA 2) as zero, which wrecks your predicted SGPA.</p>
-            <p>Here, if you have ISA 1 but not ISA 2, we assume you&apos;ll do about as well in ISA 2. Empty Assignment or Lab count as full marks, and an empty ESA is estimated from how you&apos;re doing in the internals. You&apos;ll see a &ldquo;using estimates&rdquo; note on Reverse Calc when this happens.</p>
+            <p>Here, if you have ISA 1 but not ISA 2, we assume you&apos;ll do about as well in ISA 2. Empty Assignment or Lab count as full marks, and an empty ESA is estimated from how you&apos;re doing in the internals. You&apos;ll see a &ldquo;using estimates&rdquo; note on SGPA goal when this happens.</p>
           </Topic>
 
           <Topic title="Attendance">

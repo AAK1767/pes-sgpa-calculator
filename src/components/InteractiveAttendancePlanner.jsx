@@ -7,7 +7,7 @@ import {
   buildAttendancePlan, parseNonNegativeInt,
 } from '../utils/attendanceCalculations';
 import {
-  buildAttendanceProjection, todayIsoLocal, addDaysIso, findIsa2Start,
+  buildAttendanceProjection, todayIsoLocal, addDaysIso, weekStart, findIsa2Start,
 } from '../utils/attendanceProjection';
 
 /* ------------------------------- Date Helpers ------------------------------- */
@@ -58,6 +58,7 @@ export default function InteractiveAttendancePlanner({
   portalDataIdentity = portalData,
   pesuProfile,
   username = '',
+  lastSynced,
   calcSubjects,
   setPortalData,
   setActiveTab,
@@ -205,14 +206,38 @@ export default function InteractiveAttendancePlanner({
   // --- ISA2 Constraint (Teaching end cap) ---
   const isa2Start = useMemo(() => findIsa2Start(calendar?.events), [calendar?.events]);
 
+  const storageKey = 'pes_class_plan_v1:' + JSON.stringify([username, portalData?.attendance?.[0]?.semester, calendar?.calendar?.start]);
+  const [plan, setPlan] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
+  });
+  useEffect(() => {
+    if (isLoggedIn) localStorage.setItem(storageKey, JSON.stringify(plan));
+  }, [plan, storageKey, isLoggedIn]);
+  const [selectedDate, setSelectedDate] = useState('');
+  const [extraSubject, setExtraSubject] = useState('');
+  const syncDate = lastSynced ? new Date(lastSynced) : null;
+  const sourceWeek = syncDate && Number.isFinite(syncDate.getTime()) ? weekStart(todayIsoLocal(syncDate)) : null;
+  const editDay = (date, change) => setPlan(prev => ({
+    ...prev, dates: { ...prev.dates, [date]: change(prev.dates?.[date] || {}) },
+  }));
+  const changeClass = (id, state) => editDay(selectedDate, day => ({
+    ...day, states: { ...day.states, [id]: state },
+  }));
+  const toggleOneOff = id => setPlan(prev => {
+    const once = { ...prev.once };
+    if (once[id] === sourceWeek) delete once[id];
+    else once[id] = sourceWeek;
+    return { ...prev, once };
+  });
+
   const projection = useMemo(
     () => buildAttendanceProjection({
       timetable,
       calendar,
       endDate: customEndDate || undefined,
-      excludeTodayClasses,
+      excludeTodayClasses, plan, sourceWeek,
     }),
-    [timetable, calendar, customEndDate, excludeTodayClasses]
+    [timetable, calendar, customEndDate, excludeTodayClasses, plan, sourceWeek]
   );
 
   // Event lookup map by date
@@ -284,7 +309,7 @@ export default function InteractiveAttendancePlanner({
         const override = manualOverrides[key] || {};
         const attended = override.attended !== undefined ? parseNonNegativeInt(override.attended) : 0;
         const total = override.total !== undefined ? parseNonNegativeInt(override.total) : 0;
-        const classesLeft = override.classesLeft !== undefined ? parseNonNegativeInt(override.classesLeft) : 20;
+        const classesLeft = override.classesLeft !== undefined ? parseNonNegativeInt(override.classesLeft) : (projection.byCode[s.name] ?? 20);
 
         return {
           key,
@@ -310,16 +335,19 @@ export default function InteractiveAttendancePlanner({
       const projectedFinalAttended = attended + classesLeft;
       const projectedFinalTotal = total + classesLeft;
 
+      const plannedSkips = projection.skippedByCode[sub.key] ?? 0;
+      const consumed = Math.min(plannedSkips, classesLeft);
+      const plannedPct = projectedFinalTotal > 0 ? (projectedFinalAttended - consumed) / projectedFinalTotal * 100 : 0;
       const currentPct = total > 0 ? (attended / total) * 100 : 0;
       const projectedPct = projectedFinalTotal > 0 ? (projectedFinalAttended / projectedFinalTotal) * 100 : 0;
 
       // Safe misses allowed for 75% target from currently remaining classes
-      const plan75 = buildAttendancePlan(total, attended, classesLeft, 75);
-      const planBuffer = buildAttendancePlan(total, attended, classesLeft, targetBuffer);
+      const plan75 = buildAttendancePlan(total + consumed, attended, classesLeft - consumed, 75);
+      const planBuffer = buildAttendancePlan(total + consumed, attended, classesLeft - consumed, targetBuffer);
 
       return {
         ...sub,
-        currentPct,
+        currentPct, plannedPct, plannedSkips,
         projectedPct,
         skipAllFinalPct: projectedFinalTotal > 0
           ? (attended / projectedFinalTotal) * 100
@@ -330,7 +358,7 @@ export default function InteractiveAttendancePlanner({
         mustAttendBuffer: planBuffer?.mustAttendForBuffer ?? 0,
       };
     });
-  }, [subjectsList, targetBuffer]);
+  }, [subjectsList, targetBuffer, projection.skippedByCode]);
 
   // Grid Days for calendar rendering
   const gridDays = useMemo(() => {
@@ -372,7 +400,7 @@ export default function InteractiveAttendancePlanner({
           <div>
             <h2 className="text-base font-semibold text-ink">All subjects at a glance</h2>
             <p className="mt-0.5 text-sm text-ink-2">
-              What your attendance ends up as if you attend every remaining class, and if you skip them all.
+              Set your attendance target, then choose the classes you plan to miss.
             </p>
           </div>
 
@@ -480,153 +508,6 @@ export default function InteractiveAttendancePlanner({
         </div>
       )}
 
-      {/* Subject table */}
-      <details className="disclosure panel" open>
-        <summary className="p-4">
-          <span className="text-left">
-            <span className="block text-sm font-semibold text-ink">Subject attendance</span>
-            <span className="block text-xs font-normal text-ink-3">{tableRows.length} subjects</span>
-          </span>
-          <ChevronDown className="chev" />
-        </summary>
-
-        <div className="space-y-3 border-t border-line p-4">
-          <p className="text-xs text-ink-3">
-            Press <Send className="inline h-3 w-3" /> on a subject to copy its numbers into the calculators further down the page.
-          </p>
-
-          {tableRows.length === 0 ? (
-            <div className="py-8 text-center text-sm text-ink-3">
-              No subjects found. Sign in to PESU Academy or add subjects on the Subjects page.
-            </div>
-          ) : (
-            <>
-              {/* Phones: one card per subject */}
-              <div className="space-y-2 md:hidden">
-                {tableRows.map((row) => (
-                  <article key={row.key} className="rounded-lg border border-line p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-ink">{row.name}</h3>
-                        {row.code && <p className="text-xs text-ink-3">{row.code}</p>}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => sendRow(row)}
-                        className="btn btn-secondary btn-sm !px-2"
-                        title="Copy to the calculators below"
-                        aria-label={`Copy ${row.name} to the calculators below`}
-                      >
-                        <Send className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-3 gap-2">
-                      <div>
-                        <span className="block text-xs text-ink-3">Now</span>
-                        <span className="num mt-0.5 block text-lg font-semibold text-ink">{row.currentPct.toFixed(1)}%</span>
-                        <span className="num text-xs text-ink-3">{row.attended}/{row.total}</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-ink-3">Skip all</span>
-                        <span className="num mt-0.5 block text-lg font-semibold text-warn">{row.skipAllFinalPct.toFixed(1)}%</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-ink-3">Attend all</span>
-                        <span className={`num mt-0.5 inline-block rounded border px-1.5 text-base font-semibold ${statusTone(row.projectedPct)}`}>
-                          {row.projectedPct.toFixed(1)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
-                      <label className="flex items-center gap-2 text-xs text-ink-3">
-                        Classes left
-                        <input
-                          type="number"
-                          min="0"
-                          inputMode="numeric"
-                          value={classesLeftFor(row)}
-                          onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
-                          className="input num w-16 px-1 py-1 text-center font-semibold"
-                        />
-                      </label>
-                      <div className="text-right text-xs">
-                        <div><span className="text-ink-3">75%: </span><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></div>
-                        <div className="mt-0.5"><span className="text-ink-3">{targetBuffer}%: </span><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              {/* Desktop: table */}
-              <div className="scrollbar-hide hidden overflow-x-auto md:block">
-                <table className="table-clean">
-                  <thead>
-                    <tr>
-                      <th>Subject</th>
-                      <th className="text-center">Now</th>
-                      <th className="text-center">Classes left</th>
-                      <th className="text-center">If you skip all</th>
-                      <th className="text-center">If you attend all</th>
-                      <th className="text-center">For 75%</th>
-                      <th className="text-center">For {targetBuffer}%</th>
-                      <th className="text-right"><span className="sr-only">Copy</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tableRows.map((row) => (
-                      <tr key={row.key}>
-                        <td className="min-w-[140px]">
-                          <div className="font-medium">{row.name}</div>
-                          {row.code && <div className="text-xs text-ink-3">{row.code}</div>}
-                        </td>
-                        <td className="text-center">
-                          <div className="num font-medium">{row.attended}/{row.total}</div>
-                          <div className="num text-xs text-ink-3">{row.currentPct.toFixed(1)}%</div>
-                        </td>
-                        <td className="text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            inputMode="numeric"
-                            aria-label={`Classes left for ${row.name}`}
-                            value={classesLeftFor(row)}
-                            onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
-                            className="input num mx-auto w-16 px-1 py-1 text-center font-semibold"
-                            title="Edit the estimated classes left"
-                          />
-                        </td>
-                        <td className="num text-center font-medium text-warn">{row.skipAllFinalPct.toFixed(1)}%</td>
-                        <td className="text-center">
-                          <span className={`num whitespace-nowrap rounded border px-2 py-0.5 font-medium ${statusTone(row.projectedPct)}`}>
-                            {row.projectedPct.toFixed(1)}%
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></td>
-                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => sendRow(row)}
-                            className="btn btn-secondary btn-sm !px-2"
-                            title="Copy to the calculators below"
-                            aria-label={`Copy ${row.name} to the calculators below`}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
-      </details>
-
       {/* Calendar */}
       <details className="disclosure panel" open>
         <summary className="p-4">
@@ -693,6 +574,7 @@ export default function InteractiveAttendancePlanner({
             </div>
           </div>
 
+          <p className="text-sm text-ink-2">Choose a date, then tick the classes you plan to skip. Future weeks use the last synced timetable.</p>
           <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
               <div key={d} className="py-1 text-xs font-medium text-ink-3">{d}</div>
@@ -711,7 +593,9 @@ export default function InteractiveAttendancePlanner({
               const teachingEndDate = customEndDate || isa2Start;
               const isAfterTeachingEnd = customEndDate
                 ? iso > customEndDate
-                : teachingEndDate && iso >= teachingEndDate;
+                : projection.windowEnd ? iso >= projection.windowEnd : teachingEndDate && iso >= teachingEndDate;
+              const entries = projection.byDate[iso];
+              const skipped = entries?.filter(e => e.state === 'skip').length || 0;
               const isToday = iso === todayStr;
 
               let tone = 'border-line bg-surface text-ink';
@@ -724,29 +608,228 @@ export default function InteractiveAttendancePlanner({
               }
 
               return (
-                <div
+                <button
+                  type="button" disabled={!entries}
+                  aria-label={iso + (skipped ? ', ' + skipped + ' planned skips' : '')}
+                  aria-pressed={selectedDate === iso}
+                  onClick={() => { setSelectedDate(iso); setExtraSubject(''); }}
                   key={iso}
-                  className={`flex h-12 flex-col justify-between rounded-md border p-1 text-left sm:h-14 ${tone} ${isToday ? 'ring-2 ring-accent' : ''}`}
+                  className={`flex h-12 flex-col justify-between rounded-md border p-1 text-left sm:h-14 ${selectedDate === iso ? 'border-accent bg-accent/10 text-accent' : tone} ${entries ? 'hover:border-accent' : ''} ${isToday ? 'ring-2 ring-accent' : ''}`}
                 >
                   <span className="num text-xs font-medium">{cell.dayNumber}</span>
                   <span className="truncate text-[10px] leading-tight opacity-80">
                     {isHoliday ? (dayEvents.find((e) => e.isHoliday)?.name || 'Holiday')
                       : isExam ? (dayEvents.find((e) => /\b(ISA|ESA)\b/i.test(e.name || ''))?.name || 'Exam')
                         : isAfterTeachingEnd ? 'Teaching ends'
-                          : isWeekend ? 'Off' : ''}
+                          : isWeekend ? 'Off' : skipped ? skipped + ' skip' + (skipped === 1 ? '' : 's') : ''}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
+          {projection.byDate[selectedDate] && selectedDate.startsWith(currentYear + '-' + String(currentMonth + 1).padStart(2, '0')) && (
+            <section className="day-editor">
+              <h3 className="text-lg font-semibold">{new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+              <p className="text-sm text-ink-2">{weekStart(selectedDate) === sourceWeek ? 'From the synced timetable.' : sourceWeek ? 'Estimated from the week of ' + sourceWeek + '.' : 'Estimated from the last synced timetable.'} Select the individual classes you plan to miss.</p>
+              {projection.byDate[selectedDate].length === 0 && <p className="py-2 text-sm text-ink-3">No classes scheduled for this day.</p>}
+              {projection.byDate[selectedDate].map(entry => {
+                const inactive = entry.state === 'other-week' || entry.state === 'cancelled';
+                const row = tableRows.find(item => item.key === (entry.code || entry.name));
+                return <div key={entry.id} className="day-class">
+                  <label className="flex min-w-0 items-center gap-3">
+                    <input type="checkbox" className="h-5 w-5 shrink-0 accent-accent" checked={entry.state === 'skip'} disabled={inactive}
+                      aria-label={'Skip ' + entry.name + ' ' + (entry.start || entry.slot || 'extra class')}
+                      onChange={e => changeClass(entry.id, e.target.checked ? 'skip' : 'attend')} />
+                    <span><strong className="block text-sm">{entry.name || entry.code}</strong>
+                      <small className="text-ink-3">{entry.extra ? 'Extra class' : entry.start || 'Period ' + entry.slot} · {inactive ? 'Off schedule' : entry.state === 'skip' ? 'Planned skip' : 'Attending'}</small>
+                      {row && <small className="block text-accent">With your plan {row.plannedPct.toFixed(1)}% · {row.safeMissesBuffer} more skips at {targetBuffer}%</small>}
+                    </span>
+                  </label>
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-accent">Edit class</summary>
+                    <div className="mt-2 grid gap-2">
+                      {sourceWeek && !entry.extra && <label className="flex items-center gap-2"><input type="checkbox" checked={plan.once?.[entry.id] === sourceWeek} onChange={() => toggleOneOff(entry.id)} />Only in the synced week</label>}
+                      {entry.extra
+                        ? <button type="button" className="text-left text-bad" onClick={() => editDay(selectedDate, day => ({ ...day, extra: day.extra.filter(item => item.id !== entry.id) }))}>Remove extra class</button>
+                        : <label className="flex items-center gap-2"><input type="checkbox" disabled={entry.state === 'other-week'} checked={entry.state === 'cancelled'} onChange={e => changeClass(entry.id, e.target.checked ? 'cancelled' : 'attend')} />Cancelled on this date</label>}
+                    </div>
+                  </details>
+                </div>;
+              })}
+              <form className="mt-3 flex flex-wrap gap-2" onSubmit={event => {
+                event.preventDefault();
+                const subject = subjectsList.find(s => s.key === extraSubject);
+                if (!subject) return;
+                const extra = { id: crypto.randomUUID(), name: subject.name, code: subject.code, extra: true };
+                editDay(selectedDate, day => ({ ...day, extra: [...(day.extra || []), extra] }));
+                setExtraSubject('');
+              }}>
+                <select className="input min-w-0 flex-1" aria-label="Subject for extra class" value={extraSubject} onChange={e => setExtraSubject(e.target.value)}>
+                  <option value="">Choose a subject</option>
+                  {subjectsList.map(sub => <option key={sub.key} value={sub.key}>{sub.name}</option>)}
+                </select>
+                <button className="btn btn-secondary btn-sm" disabled={!extraSubject}>Add extra class</button>
+              </form>
+            </section>
+          )}
 
-          <p className="text-xs text-ink-3">The calendar is for reference only. Holidays, exams, weekends and the teaching end date are marked.</p>
-
-          <div className="notice notice-warn text-xs leading-relaxed">
-            <strong className="font-medium">These are estimates.</strong> They come from the calendar and may be off, especially in semesters 1 and 2. Holidays can be followed by extra or half-day classes, and later weeks can change again. Check them against your real timetable, and use the copy button to enter your own classes held and attended if needed.
-          </div>
+          <p className="text-xs leading-relaxed text-ink-3">{projection.available
+            ? 'Under Edit class, choose Only in the synced week for a one-off lecture. Extra classes and cancellations apply only to their selected date. Percentages assume you attend the other remaining classes.'
+            : 'A timetable and a teaching window are needed to plan individual classes. Check the teaching end date or refresh your PESU data.'}</p>
         </div>
       </details>
+
+      {/* Subject table */}
+      <details className="disclosure panel" open>
+        <summary className="p-4">
+          <span className="text-left">
+            <span className="block text-sm font-semibold text-ink">Subject attendance</span>
+            <span className="block text-xs font-normal text-ink-3">{tableRows.length} subjects</span>
+          </span>
+          <ChevronDown className="chev" />
+        </summary>
+
+        <div className="space-y-3 border-t border-line p-4">
+          <p className="text-xs text-ink-3">
+            Press <Send className="inline h-3 w-3" /> on a subject to copy its numbers into the calculators further down the page.
+          </p>
+
+          {tableRows.length === 0 ? (
+            <div className="py-8 text-center text-sm text-ink-3">
+              No subjects found. Sign in to PESU Academy or add subjects on the Subjects page.
+            </div>
+          ) : (
+            <>
+              {/* Phones: one card per subject */}
+              <div className="space-y-2 md:hidden">
+                {tableRows.map((row) => (
+                  <article key={row.key} className="rounded-lg border border-line p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-ink">{row.name}</h3>
+                        {row.code && <p className="text-xs text-ink-3">{row.code}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => sendRow(row)}
+                        className="btn btn-secondary btn-sm !px-2"
+                        title="Copy to the calculators below"
+                        aria-label={`Copy ${row.name} to the calculators below`}
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      <div>
+                        <span className="block text-xs text-ink-3">Now</span>
+                        <span className="num mt-0.5 block text-lg font-semibold text-ink">{row.currentPct.toFixed(1)}%</span>
+                        <span className="num text-xs text-ink-3">{row.attended}/{row.total}</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-ink-3">Skip all</span>
+                        <span className="num mt-0.5 block text-lg font-semibold text-warn">{row.skipAllFinalPct.toFixed(1)}%</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-ink-3">Attend all</span>
+                        <span className={`num mt-0.5 inline-block rounded border px-1.5 text-base font-semibold ${statusTone(row.projectedPct)}`}>
+                          {row.projectedPct.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="mt-3 text-sm text-ink-2">With your plan <strong className="num text-accent">{row.plannedPct.toFixed(1)}%</strong> · {row.plannedSkips} planned skips</p>
+                    <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
+                      <label className="flex items-center gap-2 text-xs text-ink-3">
+                        Classes left
+                        <input
+                          type="number"
+                          min="0"
+                          inputMode="numeric"
+                          value={classesLeftFor(row)}
+                          onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
+                          className="input num w-16 px-1 py-1 text-center font-semibold"
+                        />
+                      </label>
+                      <div className="text-right text-xs">
+                        <div><span className="text-ink-3">75%: </span><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></div>
+                        <div className="mt-0.5"><span className="text-ink-3">{targetBuffer}%: </span><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop: table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="table-clean">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th className="text-center">Now</th>
+                      <th className="text-center">Classes left</th>
+                      <th className="text-center">With your plan</th>
+                      <th className="text-center">If you skip all</th>
+                      <th className="text-center">If you attend all</th>
+                      <th className="text-center">For 75%</th>
+                      <th className="text-center">For {targetBuffer}%</th>
+                      <th className="text-right"><span className="sr-only">Copy</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableRows.map((row) => (
+                      <tr key={row.key}>
+                        <td className="min-w-[140px]">
+                          <div className="font-medium">{row.name}</div>
+                          {row.code && <div className="text-xs text-ink-3">{row.code}</div>}
+                        </td>
+                        <td className="text-center">
+                          <div className="num font-medium">{row.attended}/{row.total}</div>
+                          <div className="num text-xs text-ink-3">{row.currentPct.toFixed(1)}%</div>
+                        </td>
+                        <td className="text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            inputMode="numeric"
+                            aria-label={`Classes left for ${row.name}`}
+                            value={classesLeftFor(row)}
+                            onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
+                            className="input num mx-auto w-16 px-1 py-1 text-center font-semibold"
+                            title="Edit the estimated classes left"
+                          />
+                        </td>
+                        <td className="text-center"><strong className="num text-accent">{row.plannedPct.toFixed(1)}%</strong><small className="block text-ink-3">{row.plannedSkips} planned skips</small></td>
+                        <td className="num text-center font-medium text-warn">{row.skipAllFinalPct.toFixed(1)}%</td>
+                        <td className="text-center">
+                          <span className={`num whitespace-nowrap rounded border px-2 py-0.5 font-medium ${statusTone(row.projectedPct)}`}>
+                            {row.projectedPct.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></td>
+                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => sendRow(row)}
+                            className="btn btn-secondary btn-sm !px-2"
+                            title="Copy to the calculators below"
+                            aria-label={`Copy ${row.name} to the calculators below`}
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </details>
+
+
     </div>
   );
 }

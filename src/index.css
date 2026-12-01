@@ -10,17 +10,17 @@
 :root {
   color-scheme: light;
 
-  --canvas: 245 242 235;
+  --canvas: 245 246 240;
   --surface: 255 254 250;
-  --raised: 238 234 225;
-  --line: 221 215 203;
+  --raised: 234 238 229;
+  --line: 213 220 209;
   --line-strong: 190 183 168;
 
   --ink: 28 26 22;
   --ink-2: 78 73 64;
   --ink-3: 112 106 95;
 
-  --accent: 13 110 110;
+  --accent: 16 101 82;
   --accent-ink: 255 255 255;
 
   --good: 36 120 66;
@@ -49,7 +49,7 @@
   --ink-2: 190 190 182;
   --ink-3: 140 142 133;
 
-  --accent: 79 195 189;
+  --accent: 121 210 175;
   --accent-ink: 8 30 30;
 
   --good: 111 191 140;
@@ -159,7 +159,7 @@
    ------------------------------------------------------------------ */
 @layer components {
   .panel {
-    @apply rounded-lg border border-line bg-surface;
+    @apply rounded-xl border border-line bg-surface;
   }
   .panel-pad {
     @apply p-4 md:p-5;
@@ -240,6 +240,7 @@
   .table-clean {
     @apply w-full border-collapse text-sm;
   }
+  .table-clean thead { @apply bg-raised/70; }
   .table-clean th {
     @apply border-b border-line px-3 py-2 text-left text-xs font-medium text-ink-3;
   }
@@ -258,4 +259,71 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+.app-rail { display: none; }
+.brand-icon {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  background: #194d40; color: #eff9ee; border-radius: 9px;
+}
+.page-heading { margin-bottom: 1.25rem; }
+.page-title {
+  color: rgb(var(--ink)); font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 500; line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.semester-summary {
+  display: grid; gap: 1.3rem; padding: clamp(1rem, 2.4vw, 1.75rem);
+  border: 1px solid rgb(var(--accent) / .23); border-radius: .9rem;
+  background: linear-gradient(110deg, rgb(var(--accent) / .10), rgb(var(--surface)) 75%);
+}
+.semester-progress { display: flex; gap: 4px; margin: .75rem 0; height: 8px; }
+.semester-progress span { flex: 1; border-radius: 3px; }
+.view-switch { display: flex; gap: 1.25rem; border-bottom: 1px solid rgb(var(--line)); }
+.view-switch button {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px;
+  border-bottom: 2px solid transparent; font-size: .9rem; color: rgb(var(--ink-2));
+}
+.view-switch button[aria-pressed="true"] { color: rgb(var(--accent)); font-weight: 650; border-color: currentColor; }
+.plan-slot, .day-editor {
+  border-radius: .75rem; border: 1px solid rgb(var(--line)); padding: 1rem;
+  background: rgb(var(--raised) / .45);
+}
+.plan-line {
+  display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: .65rem; overflow-wrap: anywhere;
+  border-bottom: 1px solid rgb(var(--line)); padding: .75rem 0;
+}
+.day-class {
+  display: flex; justify-content: space-between; align-items: start; gap: .8rem;
+  padding: .8rem 0; border-bottom: 1px solid rgb(var(--line));
+}
+.day-editor input[type=checkbox] { accent-color: rgb(var(--accent)); }
+.mobile-pages [aria-current=page] { background: rgb(var(--accent) / .08); }
+@media (min-width: 640px) {
+  .semester-summary { grid-template-columns: 1fr 1.2fr; align-items: center; }
+}
+@media (min-width: 1024px) {
+  .app-frame { padding-left: 212px; }
+  .app-rail {
+    display: flex; flex-direction: column; position: fixed; z-index: 45; inset: 0 auto 0 0;
+    padding: 1.3rem .85rem; width: 212px; background: #173e35; color: #f0f7ef;
+    overflow-y: auto;
+  }
+  .rail-brand { display: flex; align-items: center; gap: .65rem; padding: .15rem .35rem 1.5rem; font-weight: 650; }
+  .rail-brand .brand-icon { background: #d9efbe; color: #203b2f; }
+  .rail-links { display: grid; gap: .3rem; }
+  .rail-links a { display: flex; align-items: center; gap: .85rem; padding: .75rem .85rem; border-radius: .55rem; color: #d2e4da; }
+  .rail-links a:hover { background: #235144; }
+  .rail-links a[aria-current=page] { background: #d9efbe; color: #193b2d; font-weight: 650; }
+  .rail-links a:last-child { margin-top: 1rem; border-top: 1px solid #426354; border-radius: 0; }
+  .rail-result { margin: auto .35rem 0; padding-top: 1rem; border-top: 1px solid #426354; display: grid; font-size: .8rem; color: #d2e4da; }
+  .rail-result strong { font-size: 2rem; font-weight: 550; color: #f4faee; }
+  :root[data-amoled=true][data-theme=dark] .app-rail { background: #070d0b; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+@media (max-width: 639px) {
+  .day-class { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .day-class details { max-width: 9rem; }
+  .day-class summary { white-space: nowrap; }
 }

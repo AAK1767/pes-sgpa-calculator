@@ -1,25 +1,35 @@
 import React from 'react';
-import { MessageSquare, Moon, Sun, HelpCircle, LayoutGrid, List, Contrast, MoreHorizontal } from 'lucide-react';
+import { BookOpen, MessageSquare, Moon, Sun, HelpCircle, LayoutGrid, List, Contrast, MoreHorizontal } from 'lucide-react';
 import { NAV_ITEMS } from '../constants/navigation';
 
 const go = (id) => { window.location.hash = `#/${id}`; };
 
 const MAIN_TABS = NAV_ITEMS.filter((i) => i.id !== 'guide');
 
-export function AppHeader({ activeTab, sgpa, targetSgpa, theme, onToggleTheme, layout, onToggleLayout, amoled, onToggleAmoled, onFeedback }) {
+export function AppHeader({ activeTab, sgpa, partial, targetSgpa, theme, onToggleTheme, layout, onToggleLayout, amoled, onToggleAmoled, onFeedback }) {
   const meetsTarget = parseFloat(sgpa) >= targetSgpa;
 
   return (
+    <>
+    <aside className="app-rail">
+      <a href="#/subjects" className="rail-brand"><span className="brand-icon"><BookOpen size={22} /></span><span>PESU Calculator</span></a>
+      <nav aria-label="Pages" className="rail-links">
+        {NAV_ITEMS.map(item => <a key={item.id} href={'#/' + item.id} aria-current={item.id === activeTab ? 'page' : undefined}>
+          <item.icon size={18} strokeWidth={1.7} />{item.label}
+        </a>)}
+      </nav>
+      <div className="rail-result"><span>{partial ? 'SGPA floor' : 'Semester SGPA'}</span><strong className="num">{sgpa}</strong>
+        <span>Target {targetSgpa || '—'}</span></div>
+    </aside>
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1040px] items-center justify-between gap-3 px-4 md:px-6">
-        <button type="button" onClick={() => go('subjects')} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="PESU Calculator, go to Subjects">
-          <img src="/header_logo.png" alt="" className="h-7 w-7 shrink-0 object-contain" />
-          <span className="truncate text-[15px] font-semibold text-ink">PESU Calculator</span>
-        </button>
-
+        <a href="#/subjects" className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:hidden" aria-label="PESU Calculator, go to Subjects">
+          <span className="brand-icon"><BookOpen size={18} /></span><span className="sm:hidden">PESU</span><span className="hidden sm:inline">PESU Calculator</span>
+        </a>
+        <span className="hidden text-sm font-medium text-ink-2 lg:block">{NAV_ITEMS.find(item => item.id === activeTab)?.label}</span>
         <div className="flex shrink-0 items-center gap-1.5">
-          <div className="mr-2 flex items-baseline gap-1.5" title="SGPA from the marks you have entered">
-            <span className="text-xs text-ink-3">SGPA</span>
+          <div className="mr-1 flex items-baseline lg:hidden gap-1.5" title="SGPA from the marks you have entered">
+            <span className="text-xs text-ink-3">{partial ? 'SGPA floor' : 'SGPA'}</span>
             <span className={`num text-2xl font-semibold leading-none ${meetsTarget ? 'text-good' : 'text-ink'}`}>{sgpa}</span>
             <span className="num hidden text-xs text-ink-3 sm:inline">/ target {targetSgpa}</span>
           </div>
@@ -91,40 +101,8 @@ export function AppHeader({ activeTab, sgpa, targetSgpa, theme, onToggleTheme, l
         </div>
       </div>
 
-      {/* Desktop tab strip: every page is always one click away */}
-      <nav aria-label="Pages" className="hidden border-t border-line lg:block">
-        <div className="mx-auto flex max-w-[1040px] items-stretch px-6">
-          {MAIN_TABS.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${active
-                  ? 'border-accent text-ink'
-                  : 'border-transparent text-ink-3 hover:text-ink'}`}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => go('guide')}
-            aria-current={activeTab === 'guide' ? 'page' : undefined}
-            className={`-mb-px ml-auto flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${activeTab === 'guide'
-              ? 'border-accent text-ink'
-              : 'border-transparent text-ink-3 hover:text-ink'}`}
-          >
-            <HelpCircle className="h-4 w-4" />
-            Guide
-          </button>
-        </div>
-      </nav>
     </header>
+    </>
   );
 }
 
@@ -132,7 +110,7 @@ export function MobileNav({ activeTab }) {
   return (
     <nav
       aria-label="Pages"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-canvas lg:hidden"
+      className="mobile-pages fixed inset-x-0 bottom-0 z-50 border-t border-line bg-canvas lg:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="flex">

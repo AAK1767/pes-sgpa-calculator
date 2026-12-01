@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clampEnteredMarks,
   getFinalIsaSummary,
   getGradeInfo,
   getGradePoint,
@@ -69,12 +70,20 @@ describe("calculations utilities", () => {
       finalScore: 0,
       unroundedScore: 0,
       rawScore: 0,
-      totalWeight: 100,
+      totalWeight: 120,
       momentumScore: 0,
       momentumIsa2Marks: null,
       hasIsa1: false,
       hasIsa2: false,
     });
+  });
+
+  it("caps entered marks using overrides, course maxima and default maxima", () => {
+    expect(clampEnteredMarks({ isa1Max: 40, labMax: 25 }, { isa1: 99, lab: 26, esa: 110, isa2: 0 }))
+      .toMatchObject({ isa1: 40, lab: 25, esa: 100, isa2: 0 });
+    expect(clampEnteredMarks({ isa1Max: 40 }, { isa1Max: 45, isa1: 44.5 }).isa1).toBe(44.5);
+    expect(clampEnteredMarks({ isa1Max: 40 }, { isa1Max: "", isa1: 45 }).isa1).toBe(40);
+    expect(clampEnteredMarks({}, { isa1: "" }).isa1).toBe("");
   });
 
   it("projects momentum values for missing ISA2, assignment, lab and ESA", () => {

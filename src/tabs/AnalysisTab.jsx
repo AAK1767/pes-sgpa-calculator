@@ -97,6 +97,10 @@ export default function AnalysisTab({
   });
 
   const renderEsaCell = (safeScore, minScore, targetScore, requiresRounding, subId) => {
+    const entry = marks[subId] || {};
+    if (!['isa1', 'isa2', 'assignment', 'lab'].some(field => entry[field] != null && entry[field] !== '')) {
+      return <span className="text-xs text-ink-3">Awaiting internals</span>;
+    }
     if (safeScore === null) {
       // Find highest achievable grade
       const subReq = minimumPassingTable.find((s) => s.id === subId);

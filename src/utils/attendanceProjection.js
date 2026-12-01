@@ -108,6 +108,7 @@ export function filterAttendanceCalendarForDisplay(calendar, semester) {
   const semesterNumber = String(semester || '').match(/\d+/)?.[0];
   if (semesterNumber !== '1' && semesterNumber !== '2') return filtered;
 
+  if (!Array.isArray(filtered?.events)) return filtered;
   const events = filtered.events.filter((event) => {
     const name = event?.name || '';
     return /\bS\s*&\s*H\b/i.test(name) || !/\b(ISA|ESA)\s*-?\s*[12]?\b/i.test(name);
@@ -160,28 +161,55 @@ export function computeTeachingDates({ events, fromIso, capIso }) {
 
 // For each teaching date, add up how many timetable slots each subject has that
 // weekday. Keyed by course code (falling back to name).
-export function projectPerSubjectSessions(timetable, teachingDates, { todayIso, now } = {}) {
-  const entriesByDay = new Map();
-  for (const e of (timetable?.entries || [])) {
-    if (!entriesByDay.has(e.day)) entriesByDay.set(e.day, []);
-    entriesByDay.get(e.day).push(e);
+export function weekStart(date) {
+  return addDaysIso(date, -((isoWeekday(date) + 6) % 7));
+}
+
+// Expand the portal's single weekly timetable into dated occurrences. Keep
+// edits attached to the course and slot so a resync cannot transfer a skip
+// to a different class occupying the same period.
+function buildDatedSessions(timetable, dates, { todayIso, now, plan, sourceWeek }) {
+  const byDay = new Map();
+  const times = new Map((timetable.slots || []).map(slot => [slot.slot, slot]));
+  for (const entry of timetable.entries || []) {
+    if (!entry.code && !entry.name) continue;
+    const entries = byDay.get(entry.day) || [];
+    const base = JSON.stringify([entry.day, entry.slot, entry.code || entry.name]);
+    const duplicate = entries.filter(item => item.base === base).length;
+    entries.push({ ...entry, base, id: base + '/' + duplicate, start: times.get(entry.slot)?.start });
+    byDay.set(entry.day, entries);
   }
-  const counts = new Map(); // key -> { code, name, remaining }
-  for (const date of teachingDates) {
-    const ttDay = isoWeekday(date); // Mon(1)…Fri(5) — weekends already filtered
-    const dayEntries = entriesByDay.get(ttDay) || [];
-    const todayIsOver = date === todayIso
-      && dayEntries.length > 0
-      && dayEntries.every((entry) => isSlotOver(entry, timetable, now) === true);
-    if (todayIsOver) continue;
-    for (const e of dayEntries) {
-      const key = e.code || e.name;
-      if (!key) continue;
-      if (!counts.has(key)) counts.set(key, { code: e.code || '', name: e.name || '', remaining: 0 });
-      counts.get(key).remaining += 1;
+  const sessions = {};
+  for (const date of dates) {
+    const entries = byDay.get(isoWeekday(date)) || [];
+    if (date === todayIso && entries.length && entries.every(e => isSlotOver(e, timetable, now) === true)) continue;
+    const edits = plan?.dates?.[date];
+    const extra = Array.isArray(edits?.extra) ? edits.extra : [];
+    sessions[date] = [...entries, ...extra].map(entry => ({
+      ...entry, state: sourceWeek && weekStart(date) !== sourceWeek && plan?.once?.[entry.id] === sourceWeek
+        ? 'other-week' : edits?.states?.[entry.id] || 'attend',
+    }));
+  }
+  return sessions;
+}
+
+function countSessions(days) {
+  const counts = new Map();
+  for (const entries of Object.values(days)) {
+    for (const entry of entries) {
+      if (entry.state === 'cancelled' || entry.state === 'other-week') continue;
+      const key = entry.code || entry.name;
+      const item = counts.get(key) || { code: entry.code || '', name: entry.name || '', remaining: 0, skipped: 0 };
+      item.remaining++;
+      if (entry.state === 'skip') item.skipped++;
+      counts.set(key, item);
     }
   }
   return counts;
+}
+
+export function projectPerSubjectSessions(timetable, teachingDates, options = {}) {
+  return countSessions(buildDatedSessions(timetable || {}, teachingDates, options));
 }
 
 /* -------------------------------- orchestrator ---------------------------- */
@@ -198,11 +226,13 @@ export function buildAttendanceProjection({
   endDate,
   now = new Date(),
   excludeTodayClasses = false,
+  plan,
+  sourceWeek,
 } = {}) {
   const result = {
     available: false, reason: '', windowStart: null, windowEnd: null,
     isa2Start: null, teachingDayCount: 0, totalSessions: 0,
-    perSubject: [], byCode: {},
+    perSubject: [], byCode: {}, byDate: {}, skippedByCode: {},
   };
 
   if (!timetable || !Array.isArray(timetable.entries) || timetable.entries.length === 0) {
@@ -242,11 +272,10 @@ export function buildAttendanceProjection({
   }
 
   const teachingDates = computeTeachingDates({ events, fromIso, capIso: capExclusive });
-  const counts = projectPerSubjectSessions(
-    timetable,
-    teachingDates,
-    { todayIso: excludeTodayClasses ? baseToday : null, now }
-  );
+  result.byDate = buildDatedSessions(timetable, teachingDates, {
+    todayIso: excludeTodayClasses ? baseToday : null, now, plan, sourceWeek,
+  });
+  const counts = countSessions(result.byDate);
   const perSubject = [...counts.values()];
 
   result.available = true;
@@ -255,6 +284,7 @@ export function buildAttendanceProjection({
   result.teachingDayCount = teachingDates.length;
   result.totalSessions = perSubject.reduce((a, s) => a + s.remaining, 0);
   result.perSubject = perSubject;
+  result.skippedByCode = Object.fromEntries(perSubject.map(s => [s.code || s.name, s.skipped]));
   result.byCode = Object.fromEntries(perSubject.map((s) => [s.code || s.name, s.remaining]));
   return result;
 }

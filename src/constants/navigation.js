@@ -7,27 +7,27 @@ import {
 export const NAV_ITEMS = [
   {
     id: 'subjects', label: 'Subjects', short: 'Subjects', icon: BookOpen,
-    title: 'Subjects',
+    title: 'Your semester',
     blurb: 'Enter your marks for each subject to see your grade and SGPA.',
   },
   {
-    id: 'analysis', label: 'Analysis', short: 'Analysis', icon: Activity,
-    title: 'Analysis',
+    id: 'analysis', label: 'Grade analysis', short: 'Analysis', icon: Activity,
+    title: 'Grade analysis',
     blurb: 'How much you need in the ESA to reach each grade.',
   },
   {
-    id: 'reverse', label: 'Reverse Calc', short: 'Reverse', icon: Target,
-    title: 'Reverse Calc',
+    id: 'reverse', label: 'SGPA goal', short: 'Goal', icon: Target,
+    title: 'Plan your SGPA',
     blurb: 'Pick the SGPA you want and see what to score in each ESA.',
   },
   {
     id: 'attendance', label: 'Attendance', short: 'Attendance', icon: CheckCircle2,
-    title: 'Attendance',
+    title: 'Attendance planner',
     blurb: 'How many classes you can miss, or need to attend.',
   },
   {
     id: 'cgpa', label: 'CGPA', short: 'CGPA', icon: Calculator,
-    title: 'CGPA',
+    title: 'Semester history',
     blurb: 'Combine your semester results into one CGPA.',
   },
   {

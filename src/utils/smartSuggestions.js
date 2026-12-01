@@ -1,5 +1,5 @@
 import { GradeMap } from "../constants/presets";
-import { getGradePoint, getSubjectMetrics } from "./calculations";
+import { getGradePoint, getSubjectMetrics, markMaximum } from "./calculations";
 
 export const getSmartSuggestions = (subjects, marks, targetSgpa) => {
   const totalCredits = subjects.reduce((acc, s) => acc + s.credits, 0);
@@ -29,7 +29,7 @@ export const getSmartSuggestions = (subjects, marks, targetSgpa) => {
       currentEsaMarks: momentumEsaMarks,
       totalWeight,
       esaWeight,
-      esaMax: m.esaMax || 100,
+      esaMax: markMaximum(s, m, "esa"),
       isFinal,
     };
   });

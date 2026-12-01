@@ -16,6 +16,7 @@ export default function ReverseTab({
   setReverseTargetSgpa,
   reverseEsaMode,
   setReverseEsaMode,
+  onCompareGrades,
   shuffledResults,
   setShuffledResults,
   reverseResults,
@@ -75,6 +76,9 @@ export default function ReverseTab({
           </button>
           <button type="button" onClick={() => setShuffledResults(calculateBalancedPath())} className="btn btn-secondary btn-sm" title="Keep scores even across subjects">
             <Scale className="h-4 w-4" /> Balanced
+          </button>
+          <button type="button" onClick={() => onCompareGrades(shuffledResults || reverseResults.results)} className="btn btn-secondary btn-sm">
+            Compare these grades
           </button>
           {shuffledResults && (
             <button type="button" onClick={() => setShuffledResults(null)} className="btn btn-ghost btn-sm">

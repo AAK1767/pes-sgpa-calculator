@@ -123,22 +123,17 @@ export default function AttendanceTab({
 
   return (
     <div className="space-y-4">
-      {!isLoggedIn && (
-        <div className="notice notice-info flex items-center justify-between gap-3">
-          <span>Sign in to PESU Academy to track attendance from your own timetable and calendar.</span>
-          <button type="button" onClick={() => setActiveTab('pesu')} className="btn btn-secondary btn-sm shrink-0">Sign in</button>
-        </div>
-      )}
-
       {isLoggedIn && portalData && (
         <div className="notice notice-info">
-          <p>PESU data found. The interactive planner and calendar below are active, so you can mark days you plan to skip.</p>
+          <p>Select a teaching date to plan which classes to attend.</p>
           {formattedLastSynced && <p className="mt-1 text-xs text-ink-3">Last synced {formattedLastSynced}</p>}
         </div>
       )}
 
       <InteractiveAttendancePlanner
         portalData={portalData && { ...portalData, calendar: attendanceCalendar }}
+        key={JSON.stringify([pesuProfile?.srn || pesuProfile?.prn || '', activeAttendanceSemester, portalData?.calendar?.calendar?.start])}
+        lastSynced={lastSynced}
         portalDataIdentity={portalData}
         setPortalData={setPortalData}
         pesuProfile={pesuProfile}

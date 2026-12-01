@@ -24,6 +24,7 @@ import {
 } from './constants/presets';
 
 import {
+  markMaximum, clampEnteredMarks,
   getSubjectMetrics as getSubjectMetricsPure,
   getFinalIsaSummary as getFinalIsaSummaryPure,
   getGradePoint as getGradePointPure,
@@ -150,11 +151,12 @@ export default function PES_Universal_Calculator() {
     );
 
     const savedMarks = JSON.parse(saved);
-    return Object.fromEntries(Object.entries(savedMarks).map(([id, subjectMarks]) => (
-      scaledCieL1Ids.has(String(id))
-        ? [id, { ...subjectMarks, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 }]
-        : [id, subjectMarks]
-    )));
+    return Object.fromEntries(Object.entries(savedMarks).map(([id, entry]) => {
+      const migrated = scaledCieL1Ids.has(String(id))
+        ? { ...entry, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 } : entry;
+      const subject = subjects.find(sub => String(sub.id) === id);
+      return [id, subject ? clampEnteredMarks(subject, migrated) : migrated];
+    }));
   });
 
 
@@ -272,13 +274,17 @@ export default function PES_Universal_Calculator() {
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 768px)');
     const onChange = (e) => setIsDesktop(e.matches);
-    setIsDesktop(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
   const effectiveLayout = isDesktop ? layout : 'classic';
 
-  const [targetSgpa, setTargetSgpa] = useState(9.0);
+  const [targetSgpa, setTargetSgpa] = useState(() => {
+    const saved = localStorage.getItem('pes_reverse_target_sgpa');
+    const target = Number(saved);
+    return saved === '' ? '' : saved != null && Number.isFinite(target) ? Math.min(10, Math.max(0, target)) : 9;
+  });
+  const [subjectView, setSubjectView] = useState('marks');
   const [expandedSubject, setExpandedSubject] = useState(null);
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -311,10 +317,6 @@ export default function PES_Universal_Calculator() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const [reverseTargetSgpa, setReverseTargetSgpa] = useState(() => {
-    const saved = localStorage.getItem('pes_reverse_target_sgpa');
-    return saved ? parseFloat(saved) : 8.5;
-  });
   const [reverseEsaMode, setReverseEsaMode] = useState('safe');
   const [lockedSubjects, setLockedSubjects] = useState(() => {
     const saved = localStorage.getItem('pes_reverse_locked_subjects');
@@ -601,6 +603,7 @@ export default function PES_Universal_Calculator() {
     // state directly and sync the URL with history.replaceState (a method call,
     // not a `location.hash =` assignment — the latter trips the React Compiler
     // lint rule here), so the address bar and back button stay correct.
+    setSubjectView('marks');
     setActiveTab('subjects');
     if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
       window.history.replaceState(null, '', '#/subjects');
@@ -615,7 +618,7 @@ export default function PES_Universal_Calculator() {
   // Reset shuffle if user changes target or locks
   useEffect(() => {
     setShuffledResults(null);
-  }, [reverseTargetSgpa, lockedSubjects, marks, subjects]);
+  }, [targetSgpa, lockedSubjects, marks, subjects]);
 
   // --- Undo/Redo State ---
   const [undoStack, setUndoStack] = useState([]);
@@ -631,8 +634,8 @@ export default function PES_Universal_Calculator() {
   }, [marks]);
 
   useEffect(() => {
-    localStorage.setItem('pes_reverse_target_sgpa', reverseTargetSgpa.toString());
-  }, [reverseTargetSgpa]);
+    localStorage.setItem('pes_reverse_target_sgpa', targetSgpa.toString());
+  }, [targetSgpa]);
 
   useEffect(() => {
     localStorage.setItem('pes_reverse_locked_subjects', JSON.stringify(lockedSubjects));
@@ -691,17 +694,7 @@ export default function PES_Universal_Calculator() {
     }
   }, [targetSgpa]);
 
-  useEffect(() => {
-    if (reverseTargetSgpa !== 8.5 && reverseTargetSgpa !== '') {
-      const timer = setTimeout(() => {
-        trackEvent('target_sgpa_set', {
-          target_sgpa: reverseTargetSgpa,
-          tab: 'reverse'
-        });
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [reverseTargetSgpa]);
+
 
   // --- Google Analytics Attendance Buffer Tracking ---
   useEffect(() => {
@@ -797,42 +790,11 @@ export default function PES_Universal_Calculator() {
       }, 2000);
     }
 
-    // Input validation
-    let numValue = parseFloat(value);
-
-    if (value === '') {
-      setMarks(prev => ({
-        ...prev,
-        [id]: { ...prev[id], [field]: '' }
-      }));
-      return;
-    }
-
-    if (isNaN(numValue)) return;
-
-    if (numValue < 0) numValue = 0;
-
-    // Cap at max for score fields
-    if (!field.includes('Max')) {
-      const maxField = field + 'Max';
-      const max = marks[id]?.[maxField] || 100;
-      if (numValue > max) numValue = max;
-    }
-
-    setMarks(prev => {
-      const newMarks = { ...prev, [id]: { ...prev[id], [field]: numValue } };
-
-      // If a Max field is updated, ensure the corresponding score doesn't exceed it
-      if (field.includes('Max')) {
-        const scoreField = field.replace('Max', '');
-        const currentScore = newMarks[id][scoreField];
-        if (currentScore !== '' && currentScore !== undefined && currentScore > numValue) {
-          newMarks[id][scoreField] = numValue;
-        }
-      }
-
-      return newMarks;
-    });
+    const newValue = value === '' ? '' : Math.max(0, Number(value));
+    if (newValue !== '' && !Number.isFinite(newValue)) return;
+    setMarks(prev => ({
+      ...prev, [id]: clampEnteredMarks(subject, { ...prev[id], [field]: newValue }),
+    }));
   };
 
   const handleSubjectChange = (id, field, value) => {
@@ -1003,7 +965,8 @@ export default function PES_Universal_Calculator() {
           saveStateForUndo();
           const normalizedSubjects = data.subjects.map((s, idx) => normalizeSubject(s, idx));
           setSubjects(normalizedSubjects);
-          setMarks(isPlainObject(data.marks) ? data.marks : {});
+          setMarks(Object.fromEntries(normalizedSubjects.filter(sub => isPlainObject(data.marks?.[sub.id]))
+            .map(sub => [sub.id, clampEnteredMarks(sub, data.marks[sub.id])])));
 
           alert('Data imported successfully!');
 
@@ -1186,7 +1149,7 @@ export default function PES_Universal_Calculator() {
   // --- Advanced Reverse Calculator (Smart Greedy Strategy) ---
   const calculateReverseRequirements = () => {
     const totalCredits = subjects.reduce((sum, s) => sum + s.credits, 0);
-    const targetTotalGP = (parseFloat(reverseTargetSgpa) || 0) * totalCredits;
+    const targetTotalGP = (parseFloat(targetSgpa) || 0) * totalCredits;
     let usingMomentum = false;
 
     // 1. Initialization
@@ -1197,7 +1160,7 @@ export default function PES_Universal_Calculator() {
         projectedCieRounded, projectedLabRounded,
         totalWeight, esaWeight
       } = getSubjectMetrics(sub);
-      const esaMax = m.esaMax || 100;
+      const esaMax = markMaximum(sub, m, 'esa');
 
       // Check if we are relying on projection (Empty fields)
       const missingIsa1 = m.isa1 === '' || m.isa1 === undefined;
@@ -1326,7 +1289,7 @@ export default function PES_Universal_Calculator() {
     });
 
     const achievableSGPA = (currentTotalGP / totalCredits).toFixed(2);
-    const isTargetAchievable = parseFloat(achievableSGPA) >= (parseFloat(reverseTargetSgpa) || 0);
+    const isTargetAchievable = parseFloat(achievableSGPA) >= (parseFloat(targetSgpa) || 0);
 
     return { results, isTargetAchievable, achievableSGPA, avgGPNeeded: 0, usingMomentum };
   };
@@ -1348,7 +1311,7 @@ export default function PES_Universal_Calculator() {
         projectedCieRounded, projectedLabRounded,
         totalWeight, esaWeight
       } = getSubjectMetrics(sub);
-      const esaMax = m.esaMax || 100;
+      const esaMax = markMaximum(sub, m, 'esa');
 
       const missingIsa1 = m.isa1 === '' || m.isa1 === undefined;
       const missingIsa2 = m.isa2 === '' || m.isa2 === undefined;
@@ -1409,7 +1372,7 @@ export default function PES_Universal_Calculator() {
     });
 
     const totalCredits = subjects.reduce((sum, s) => sum + s.credits, 0);
-    const targetTotalGP = (parseFloat(reverseTargetSgpa) || 0) * totalCredits;
+    const targetTotalGP = (parseFloat(targetSgpa) || 0) * totalCredits;
     let currentTotalGP = state.reduce((sum, s) => sum + (s.currentGP * s.credits), 0);
 
     // 3. Optimization Loop (Hill Climbing with Bias)
@@ -1482,7 +1445,7 @@ export default function PES_Universal_Calculator() {
         projectedCieRounded, projectedLabRounded,
         totalWeight, esaWeight
       } = getSubjectMetrics(sub);
-      const esaMax = m.esaMax || 100;
+      const esaMax = markMaximum(sub, m, 'esa');
 
       const missingIsa1 = m.isa1 === '' || m.isa1 === undefined;
       const missingIsa2 = m.isa2 === '' || m.isa2 === undefined;
@@ -1542,7 +1505,7 @@ export default function PES_Universal_Calculator() {
     });
 
     const totalCredits = subjects.reduce((sum, s) => sum + s.credits, 0);
-    const targetTotalGP = (parseFloat(reverseTargetSgpa) || 0) * totalCredits;
+    const targetTotalGP = (parseFloat(targetSgpa) || 0) * totalCredits;
     let currentTotalGP = state.reduce((sum, s) => sum + (s.currentGP * s.credits), 0);
 
     // 2. Optimization Loop (Quadratic Cost)
@@ -1608,7 +1571,7 @@ export default function PES_Universal_Calculator() {
   // --- Minimum Passing Table Logic ---
   const getMinimumPassingTable = () => {
     return subjects.map(sub => {
-      const esaMax = marks[sub.id]?.esaMax || 100;
+      const esaMax = markMaximum(sub, marks[sub.id], 'esa');
       const activeMap = sub.customGradeMap || GradeMap;
 
       const gradeRequirements = activeMap.slice(0, -1).map(g => {
@@ -1651,68 +1614,14 @@ export default function PES_Universal_Calculator() {
 
     subjects.forEach(sub => {
       const m = marks[sub.id] || {};
-      let cieRawSecured = 0;
-      let cieWeight = (sub.isaWeight * 2) + (sub.hasAssignment ? sub.assignmentWeight : 0);
-
-      const checkCieComp = (val, max, weight) => {
-        if (val !== '' && val !== undefined && !isNaN(parseFloat(val))) {
-          cieRawSecured += (parseFloat(val) / parseFloat(max)) * weight;
-        }
-      };
-      checkCieComp(m.isa1, m.isa1Max, sub.isaWeight);
-      checkCieComp(m.isa2, m.isa2Max, sub.isaWeight);
-      if (sub.hasAssignment) checkCieComp(m.assignment, m.assignmentMax, sub.assignmentWeight);
-
-      let labRawSecured = 0;
-      if (sub.hasLab && m.lab !== '' && m.lab !== undefined && !isNaN(parseFloat(m.lab))) {
-        labRawSecured = (parseFloat(m.lab) / parseFloat(m.labMax)) * sub.labWeight;
+      const bestMarks = { ...m };
+      for (const field of ['isa1', 'isa2', 'assignment', 'lab', 'esa']) {
+        if (m[field] == null || m[field] === '') bestMarks[field] = markMaximum(sub, m, field);
       }
-
-      let esaRawSecured = 0;
-      if (m.esa !== '' && m.esa !== undefined && !isNaN(parseFloat(m.esa))) {
-        esaRawSecured = (parseFloat(m.esa) / parseFloat(m.esaMax)) * sub.esaWeight;
-      }
-
-      // Scaled and Rounded for WORST CASE (assumes 0 in empty fields)
-      let cieScaledMin = cieWeight > 0 ? (cieRawSecured / cieWeight) * 50 : 0;
-      let cieRoundedMin = Math.ceil(cieScaledMin);
-
-      let labScaledMin = labRawSecured;
-      let labRoundedMin = Math.ceil(labScaledMin);
-
-      let esaScaledMin = sub.esaWeight > 0 ? (esaRawSecured / sub.esaWeight) * 50 : 0;
-      let esaRoundedMin = Math.ceil(esaScaledMin);
-
-      let sumRoundedMin = cieRoundedMin + labRoundedMin + esaRoundedMin;
-      let totalWeight = cieWeight + (sub.hasLab ? sub.labWeight : 0) + sub.esaWeight;
-      const minPercent = totalWeight > 0 ? Math.ceil((sumRoundedMin / totalWeight) * 100) : 0;
-
-      // BEST CASE: Assumes Full Marks in all empty fields
-      let cieRawMax = cieRawSecured;
-      if (m.isa1 === '' || m.isa1 === undefined) cieRawMax += sub.isaWeight;
-      if (m.isa2 === '' || m.isa2 === undefined) cieRawMax += sub.isaWeight;
-      if (sub.hasAssignment && (m.assignment === '' || m.assignment === undefined)) cieRawMax += sub.assignmentWeight;
-
-      let labRawMax = sub.hasLab
-        ? (m.lab !== '' && m.lab !== undefined && !isNaN(parseFloat(m.lab)) ? labRawSecured : sub.labWeight)
-        : 0;
-
-      let esaRawMax = (m.esa !== '' && m.esa !== undefined && !isNaN(parseFloat(m.esa))) ? esaRawSecured : sub.esaWeight;
-
-      let cieScaledMax = cieWeight > 0 ? (cieRawMax / cieWeight) * 50 : 0;
-      let cieRoundedMax = Math.ceil(cieScaledMax);
-
-      let labScaledMax = labRawMax;
-      let labRoundedMax = Math.ceil(labScaledMax);
-
-      let esaScaledMax = sub.esaWeight > 0 ? (esaRawMax / sub.esaWeight) * 50 : 0;
-      let esaRoundedMax = Math.ceil(esaScaledMax);
-
-      let sumRoundedMax = cieRoundedMax + labRoundedMax + esaRoundedMax;
-      const maxPercent = totalWeight > 0 ? Math.ceil((sumRoundedMax / totalWeight) * 100) : 0;
-
-      minWeightedGP += getGradePoint(minPercent, sub) * sub.credits;
-      maxWeightedGP += getGradePoint(maxPercent, sub) * sub.credits;
+      const minimum = getSubjectMetricsPure(sub, marks).finalScore;
+      const maximum = getSubjectMetricsPure(sub, { [sub.id]: bestMarks }).finalScore;
+      minWeightedGP += getGradePoint(minimum, sub) * sub.credits;
+      maxWeightedGP += getGradePoint(maximum, sub) * sub.credits;
       totalCredits += sub.credits;
     });
 
@@ -1729,16 +1638,18 @@ export default function PES_Universal_Calculator() {
 
   // Grade Distribution Calculation
   const gradeDistribution = useMemo(() => {
-    const dist = { S: 0, A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
-    subjects.forEach(sub => {
+    const dist = {};
+    for (const sub of subjects) {
+      if (!isSubjectMarksComplete(sub, marks[sub.id])) continue;
       const { finalScore } = getSubjectMetrics(sub);
-      const gradeInfo = getGradeInfo(finalScore);
-      dist[gradeInfo.grade]++;
-    });
+      const { grade } = getGradeInfo(finalScore, sub);
+      dist[grade] = (dist[grade] || 0) + 1;
+    }
     return dist;
-  }, [subjects, getSubjectMetrics, getGradeInfo]);
+  }, [subjects, marks, getSubjectMetrics, getGradeInfo]);
 
-
+  const startedCount = subjects.filter(sub => ['isa1', 'isa2', 'assignment', 'lab', 'esa']
+    .some(field => marks[sub.id]?.[field] != null && marks[sub.id][field] !== '')).length;
 
   // --- Theme classes ---
   // Kept for tabs that still take a `themeClasses` prop; they now resolve to the shared tokens.
@@ -1756,10 +1667,11 @@ export default function PES_Universal_Calculator() {
   const activeNav = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
 
   return (
-    <div className="min-h-screen bg-canvas pb-24 font-sans text-ink lg:pb-8">
+    <div className="app-frame min-h-screen bg-canvas pb-24 font-sans text-ink lg:pb-8">
       <AppHeader
         activeTab={activeTab}
-        sgpa={sgpa}
+        partial={startedCount > 0 && Object.values(gradeDistribution).reduce((a, b) => a + b, 0) < subjects.length}
+        sgpa={startedCount ? sgpa : '—'}
         targetSgpa={targetSgpa}
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -1783,8 +1695,8 @@ export default function PES_Universal_Calculator() {
       */}
       <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${activeTab === 'pesu' ? '' : 'hidden'}`}>
         {activeTab === 'pesu' && (
-          <div className="mb-5 md:mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-[28px]">{activeNav.title}</h1>
+          <div className="page-heading">
+            <h1 className="page-title">{activeNav.title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-2">{activeNav.blurb}</p>
           </div>
         )}
@@ -1813,8 +1725,8 @@ export default function PES_Universal_Calculator() {
         transition={{ duration: 0.15 }}
       >
         {activeTab !== 'pesu' && (
-          <div className="mb-5 md:mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-[28px]">{activeNav.title}</h1>
+          <div className="page-heading">
+            <h1 className="page-title">{activeNav.title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-2">{activeNav.blurb}</p>
           </div>
         )}
@@ -1822,6 +1734,8 @@ export default function PES_Universal_Calculator() {
         {/* ==================== SUBJECTS TAB ==================== */}
         {activeTab === 'subjects' && (
           <SubjectsTab
+            view={subjectView}
+            setView={setSubjectView}
             subjects={subjects}
             marks={marks}
             expandedSubject={expandedSubject}
@@ -1838,7 +1752,11 @@ export default function PES_Universal_Calculator() {
             GradeMap={GradeMap}
             GradingSchemes={GradingSchemes}
             metrics={metrics}
+            semesterName={getCyclePresetName(subjects)}
+            sgpaRange={sgpaRange}
+            startedCount={startedCount}
             gradeDistribution={gradeDistribution}
+            getRequiredESAForGrade={getRequiredESAForGrade}
             getSubjectMetrics={getSubjectMetrics}
             getGradePoint={getGradePoint}
             getGradeInfo={getGradeInfo}
@@ -1865,7 +1783,6 @@ export default function PES_Universal_Calculator() {
             applyCustomTemplate={applyCustomTemplate}
             applyGradingSchemeToAll={applyGradingSchemeToAll}
             layout={effectiveLayout}
-            onToggleLayout={isDesktop ? toggleLayout : undefined}
             sgpa={sgpa}
             targetSgpa={targetSgpa}
             pesuProfile={pesuProfile}
@@ -1897,13 +1814,18 @@ export default function PES_Universal_Calculator() {
         {/* ==================== REVERSE CALCULATOR TAB ==================== */}
         {activeTab === 'reverse' && (
           <ReverseTab
+            onCompareGrades={rows => {
+              setManualGrades(Object.fromEntries(rows.map(row => [row.id, row.projectedGrade])));
+              setSubjectView('plans');
+              window.location.hash = '#/subjects';
+            }}
             themeClasses={themeClasses}
             subjects={subjects}
             marks={marks}
             lockedSubjects={lockedSubjects}
             setLockedSubjects={setLockedSubjects}
-            reverseTargetSgpa={reverseTargetSgpa}
-            setReverseTargetSgpa={setReverseTargetSgpa}
+            reverseTargetSgpa={targetSgpa}
+            setReverseTargetSgpa={setTargetSgpa}
             reverseEsaMode={reverseEsaMode}
             setReverseEsaMode={setReverseEsaMode}
             shuffledResults={shuffledResults}
