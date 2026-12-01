@@ -1906,6 +1906,15 @@ export default function PES_Universal_Calculator() {
 
         {/* Footer */}
         <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-ink-3">
+          {activeTab !== 'guide' && (
+            <p className="mb-3">
+              Found an issue or have an idea?{' '}
+              <button type="button" onClick={() => setShowFeedbackModal(true)}
+                className="py-1 text-ink-2 underline underline-offset-4 hover:text-ink">
+                Share feedback
+              </button>
+            </p>
+          )}
           <a className="mb-2 inline-block text-accent underline" href="/calculator-guide.html">Calculator formulas and examples</a>
           <p>PES SGPA Calculator v1.0.0 · Made by AAK · © 2026</p>
           <button

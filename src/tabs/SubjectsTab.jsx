@@ -391,10 +391,12 @@ export default function SubjectsTab({
             ].filter((s) => s.show);
             const enteredCount = slots.filter((s) => isFilled(m[s.key])).length;
             const complete = enteredCount === slots.length;
-            const scoreCaption = (
+            const scoreDisplay = (
               <>
-                {enteredCount ? (complete ? 'out of 100' : 'out of 100 so far') : 'Awaiting marks'}
-                {showTotalWeight && <span className="block num">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</span>}
+                <div className={`num whitespace-nowrap text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>
+                  {enteredCount ? <>{finalScore}<span className="text-xs font-normal text-ink-3">/100</span></> : '—'}
+                </div>
+                {showTotalWeight && <div className="num mt-1 text-xs text-ink-3">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</div>}
               </>
             );
             const gradeBadge = complete ? (
@@ -422,10 +424,7 @@ export default function SubjectsTab({
                       </div>
                       <div className="flex shrink-0 items-center gap-2.5">
                         <div className="text-right">
-                          <div className={`num text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>{enteredCount ? finalScore : '—'}</div>
-                          <div className="mt-1 text-xs text-ink-3">
-                            {scoreCaption}
-                          </div>
+                          {scoreDisplay}
                         </div>
                         {gradeBadge}
                       </div>
@@ -459,10 +458,7 @@ export default function SubjectsTab({
 
                   <div className="flex shrink-0 items-center gap-3">
                     <div className="text-right">
-                      <div className={`num text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>{enteredCount ? finalScore : '—'}</div>
-                      <div className="mt-1 text-xs text-ink-3">
-                        {scoreCaption}
-                      </div>
+                      {scoreDisplay}
                     </div>
                     {gradeBadge}
                     <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
@@ -795,7 +791,7 @@ export default function SubjectsTab({
                 key={grade}
                 type="button"
                 onClick={() => setAllEstimatorGrades(grade)}
-                className="num min-h-11 min-w-11 sm:min-h-0 sm:min-w-[2rem] rounded-md border border-line-strong bg-surface px-2 py-1 text-xs font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
+                className="num min-w-[2rem] rounded-md border border-line-strong bg-surface px-2 py-1 text-xs font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
               >
                 {grade}
               </button>
@@ -835,7 +831,7 @@ export default function SubjectsTab({
                             aria-pressed={active}
                             title={`${g.grade} = ${g.gp} points${active ? ' (tap again to clear)' : ''}`}
                             onClick={() => setManualGrades((prev) => ({ ...prev, [sub.id]: active ? '' : g.grade }))}
-                            className={`num min-h-11 min-w-11 sm:min-h-0 sm:min-w-[2rem] rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${active
+                            className={`num min-w-[2rem] rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${active
                               ? `border-transparent text-canvas ${g.bg || 'bg-accent'}`
                               : 'border-line-strong bg-surface text-ink-2 hover:bg-raised hover:text-ink'}`}
                           >
