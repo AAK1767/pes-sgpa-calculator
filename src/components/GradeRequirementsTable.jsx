@@ -92,7 +92,7 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
           <option value="all">All grades</option>
         </select>
       </label>
-      <div className="overflow-x-auto">
+      <div className="relative w-full overflow-x-auto">
       <table className={showMobileMatrix ? 'table-clean max-md:w-[160%] max-md:table-fixed' : 'table-clean'}>
         <thead>
           <tr>
