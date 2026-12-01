@@ -148,6 +148,27 @@ describe("buildAttendanceProjection", () => {
     expect(p.totalSessions).toBe(8);
   });
 
+  it("plans individual skips, cancellations and extra sessions on their selected date", () => {
+    const day = "2026-11-09";
+    const options = { timetable, calendar, todayIso: day, sourceWeek: day };
+    const [first, second, third] = buildAttendanceProjection(options).byDate[day];
+    const plan = {
+      once: { [second.id]: day },
+      dates: { [day]: {
+        states: { [first.id]: "skip", [third.id]: "cancelled", makeup: "skip" },
+        extra: [{ id: "makeup", code: "SUB_B", name: "Beta", extra: true }],
+      } },
+    };
+    const result = buildAttendanceProjection({ ...options, plan });
+    expect(result.byDate[day].map(e => e.state)).toEqual(["skip", "attend", "cancelled", "skip"]);
+    expect(result.byDate["2026-11-16"].map(e => e.state)).toEqual(["attend", "other-week", "attend"]);
+    expect(result.byCode).toEqual({ SUB_A: 7, SUB_B: 8 });
+    expect(result.skippedByCode).toEqual({ SUB_A: 1, SUB_B: 1 });
+    const refreshed = buildAttendanceProjection({ ...options, plan, todayIso: "2026-11-16", sourceWeek: "2026-11-16" });
+    expect(refreshed.byCode).toEqual({ SUB_A: 4, SUB_B: 4 });
+    expect(refreshed.skippedByCode).toEqual({ SUB_A: 0, SUB_B: 0 });
+  });
+
   it("falls back to ESA start when ISA 2 is absent", () => {
     const noIsa2 = { ...calendar, events: calendar.events.filter((e) => e.name !== "ISA 2") };
     const p = buildAttendanceProjection({ timetable, calendar: noIsa2, todayIso: "2026-11-16" });

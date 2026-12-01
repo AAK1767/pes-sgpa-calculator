@@ -562,8 +562,12 @@ export function parseResultsFinal(html) {
       if (/^(Earned Credits|SGPA|CGPA)$/i.test(label)) continue;
       if (value == null) continue;
       if (/^ESA$/i.test(label)) {
-        esaGrade = value;
-        components.push({ label, grade: value });
+        if (/^\d+(?:\.\d+)?$/.test(value)) {
+          components.push({ label, score: Number(value), max });
+        } else {
+          esaGrade = value;
+          components.push({ label, grade: value });
+        }
       } else {
         const num = Number(value);
         components.push({ label, score: Number.isNaN(num) ? value : num, max });

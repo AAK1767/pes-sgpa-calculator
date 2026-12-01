@@ -27,7 +27,7 @@ export default function CgpaTab({
 }) {
   const [targetCgpa, setTargetCgpa] = useState(() => {
     const saved = localStorage.getItem('pes_cgpa_target');
-    return saved ? parseFloat(saved) : 8.5;
+    return saved != null && (saved === '' || Number.isFinite(Number(saved))) ? saved === '' ? '' : Number(saved) : 8.5;
   });
 
   const [excludedSemesters, setExcludedSemesters] = useState(() => {

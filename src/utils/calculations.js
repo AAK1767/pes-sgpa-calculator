@@ -2,20 +2,28 @@ import { GradeMap } from "../constants/presets";
 
 // --- Pure Mathematical/Calculation Helpers ---
 
+const defaultMaximum = { isa1: 40, isa2: 40, assignment: 10, lab: 20, esa: 100 };
+
+export function markMaximum(subject, entry, field) {
+  const key = field + "Max";
+  const override = entry?.[key];
+  return Number(override !== "" && override != null ? override : subject?.[key] ?? defaultMaximum[field]);
+}
+
+export function clampEnteredMarks(subject, entry) {
+  const result = { ...entry };
+  for (const field of Object.keys(defaultMaximum)) {
+    const value = result[field];
+    if (value == null || value === "") continue;
+    const maximum = markMaximum(subject, result, field);
+    if (value > maximum) result[field] = maximum;
+    else if (value < 0) result[field] = 0;
+  }
+  return result;
+}
+
 export const getSubjectMetrics = (subject, marks) => {
-  const m = marks[subject.id];
-  if (!m)
-    return {
-      finalScore: 0,
-      unroundedScore: 0,
-      rawScore: 0,
-      currentInternals: 0,
-      totalWeight: 100,
-      momentumScore: 0,
-      momentumIsa2Marks: null,
-      hasIsa1: false,
-      hasIsa2: false,
-    };
+  const m = marks[subject.id] || {};
 
   const calcComponent = (score, max, weight) => {
     const s = parseFloat(score);
@@ -58,22 +66,22 @@ export const getSubjectMetrics = (subject, marks) => {
 
   // 1. Calculate actual raw components
   let cieRaw =
-    calcComponent(m.isa1, m.isa1Max || subject.isa1Max || 40, isa1Weight) +
-    calcComponent(m.isa2, m.isa2Max || subject.isa2Max || 40, isa2Weight);
+    calcComponent(m.isa1, markMaximum(subject, m, "isa1"), isa1Weight) +
+    calcComponent(m.isa2, markMaximum(subject, m, "isa2"), isa2Weight);
   if (subject.hasAssignment) {
     cieRaw += calcComponent(
       m.assignment,
-      m.assignmentMax || subject.assignmentMax || 10,
+      markMaximum(subject, m, "assignment"),
       assignmentWeight,
     );
   }
 
   let labRaw = subject.hasLab
-    ? calcComponent(m.lab, m.labMax || subject.labMax || 20, labWeight)
+    ? calcComponent(m.lab, markMaximum(subject, m, "lab"), labWeight)
     : 0;
   let esaRaw = calcComponent(
     m.esa,
-    m.esaMax || subject.esaMax || 100,
+    markMaximum(subject, m, "esa"),
     esaWeight,
   );
 
@@ -102,9 +110,9 @@ export const getSubjectMetrics = (subject, marks) => {
   let projectedInternals = cieRaw + labRaw;
 
   const assignmentMaxRaw = parseFloat(
-    m.assignmentMax || subject.assignmentMax || 10,
+    markMaximum(subject, m, "assignment"),
   );
-  const labMaxRaw = parseFloat(m.labMax || subject.labMax || 20);
+  const labMaxRaw = parseFloat(markMaximum(subject, m, "lab"));
   const assignmentMax = !isNaN(assignmentMaxRaw) ? assignmentMaxRaw : 10;
   const labMax = !isNaN(labMaxRaw) ? labMaxRaw : 20;
   let momentumAssignmentMarks = null;
@@ -123,7 +131,7 @@ export const getSubjectMetrics = (subject, marks) => {
     if (hasIsa1) {
       isaPerformance += calcComponent(
         m.isa1,
-        m.isa1Max || subject.isa1Max || 40,
+        markMaximum(subject, m, "isa1"),
         isa1Weight,
       );
       isaWeightFilled += isa1Weight;
@@ -131,14 +139,14 @@ export const getSubjectMetrics = (subject, marks) => {
     if (hasIsa2) {
       isaPerformance += calcComponent(
         m.isa2,
-        m.isa2Max || subject.isa2Max || 40,
+        markMaximum(subject, m, "isa2"),
         isa2Weight,
       );
       isaWeightFilled += isa2Weight;
     }
 
     isaRatio = isaWeightFilled > 0 ? isaPerformance / isaWeightFilled : 0;
-    const isa2Max = parseFloat(m.isa2Max || subject.isa2Max || 40);
+    const isa2Max = parseFloat(markMaximum(subject, m, "isa2"));
     if (
       !hasIsa2 &&
       hasIsa1 &&
@@ -169,7 +177,7 @@ export const getSubjectMetrics = (subject, marks) => {
     if (hasIsa1) {
       filledInternalScore += calcComponent(
         m.isa1,
-        m.isa1Max || subject.isa1Max || 40,
+        markMaximum(subject, m, "isa1"),
         isa1Weight,
       );
       filledInternalWeight += isa1Weight;
@@ -177,7 +185,7 @@ export const getSubjectMetrics = (subject, marks) => {
     if (hasIsa2) {
       filledInternalScore += calcComponent(
         m.isa2,
-        m.isa2Max || subject.isa2Max || 40,
+        markMaximum(subject, m, "isa2"),
         isa2Weight,
       );
       filledInternalWeight += isa2Weight;
@@ -185,7 +193,7 @@ export const getSubjectMetrics = (subject, marks) => {
     if (subject.hasAssignment && hasAssignment) {
       filledInternalScore += calcComponent(
         m.assignment,
-        m.assignmentMax || subject.assignmentMax || 10,
+        markMaximum(subject, m, "assignment"),
         assignmentWeight,
       );
       filledInternalWeight += assignmentWeight;
@@ -193,7 +201,7 @@ export const getSubjectMetrics = (subject, marks) => {
     if (subject.hasLab && hasLab) {
       filledInternalScore += calcComponent(
         m.lab,
-        m.labMax || subject.labMax || 20,
+        markMaximum(subject, m, "lab"),
         labWeight,
       );
       filledInternalWeight += labWeight;
@@ -281,7 +289,7 @@ export const getSubjectMetrics = (subject, marks) => {
         : 0,
     momentumEsaMarks: hasEsa
       ? parseFloat(m.esa)
-      : parseFloat(m.esaMax || subject.esaMax || 100) *
+      : parseFloat(markMaximum(subject, m, "esa")) *
         (overallInternalRatio || 0),
     momentumUnroundedScore:
       totalWeight > 0
@@ -327,15 +335,15 @@ export const getFinalIsaSummary = (subject, marks) => {
   const hasAssignment = subject.hasAssignment || assignmentWeight > 0;
 
   const isa1 = hasIsa1
-    ? calcComponent(m.isa1, m.isa1Max ?? subject.isa1Max ?? 40, isa1Weight)
+    ? calcComponent(m.isa1, markMaximum(subject, m, "isa1"), isa1Weight)
     : 0;
   const isa2 = hasIsa2
-    ? calcComponent(m.isa2, m.isa2Max ?? subject.isa2Max ?? 40, isa2Weight)
+    ? calcComponent(m.isa2, markMaximum(subject, m, "isa2"), isa2Weight)
     : 0;
   const assignment = hasAssignment
     ? calcComponent(
         m.assignment,
-        m.assignmentMax ?? subject.assignmentMax ?? 10,
+        markMaximum(subject, m, "assignment"),
         assignmentWeight,
       )
     : 0;
@@ -411,7 +419,7 @@ export const getRequiredESAForGrade = (
     subject.hasIsa2 !== false
   ) {
     const m = marks[subject.id] || {};
-    const isa2Max = parseFloat(m.isa2Max || subject.isa2Max || 40);
+    const isa2Max = parseFloat(markMaximum(subject, m, "isa2"));
     if (!isNaN(isa2Max) && isa2Max > 0) {
       const isa1Weight =
         subject.customConfig?.weights?.isa1 ??
@@ -425,13 +433,13 @@ export const getRequiredESAForGrade = (
       let cieWeight = isa1Weight + isa2Weight + assignmentWeight;
 
       const isa1Val = parseFloat(m.isa1);
-      const isa1Max = parseFloat(m.isa1Max || subject.isa1Max || 40);
+      const isa1Max = parseFloat(markMaximum(subject, m, "isa1"));
       const isa1Component =
         !isNaN(isa1Val) && isa1Max > 0 ? (isa1Val / isa1Max) * isa1Weight : 0;
 
       const assignVal = parseFloat(m.assignment);
       const assignMax = parseFloat(
-        m.assignmentMax || subject.assignmentMax || 10,
+        markMaximum(subject, m, "assignment"),
       );
       const assignComponent =
         subject.hasAssignment && !isNaN(assignVal) && assignMax > 0
@@ -447,7 +455,7 @@ export const getRequiredESAForGrade = (
     }
   }
 
-  const esaMax = marks[subject.id]?.esaMax || 100;
+  const esaMax = markMaximum(subject, marks[subject.id], "esa");
   const internalsRoundedSum = effectiveCieRounded + effectiveLabRounded;
 
   // Check if achievable
@@ -528,7 +536,7 @@ export const getRequiredISA2ForGrade = (
     m.isa2 !== "" && m.isa2 !== undefined && !isNaN(parseFloat(m.isa2));
   if (hasIsa2) return null;
 
-  const isa2MaxRaw = parseFloat(m.isa2Max || subject.isa2Max || 40);
+  const isa2MaxRaw = parseFloat(markMaximum(subject, m, "isa2"));
   const isa2Max = !isNaN(isa2MaxRaw) ? isa2MaxRaw : 40;
 
   const isa1Weight =
@@ -563,12 +571,12 @@ export const getRequiredISA2ForGrade = (
 
   // CIE components
   const isa1Val = parseFloat(m.isa1);
-  const isa1Max = parseFloat(m.isa1Max || subject.isa1Max || 40);
+  const isa1Max = parseFloat(markMaximum(subject, m, "isa1"));
   const isa1Component =
     hasIsa1 && isa1Max > 0 ? (isa1Val / isa1Max) * isa1Weight : 0;
 
   const assignVal = parseFloat(m.assignment);
-  const assignMax = parseFloat(m.assignmentMax || subject.assignmentMax || 10);
+  const assignMax = parseFloat(markMaximum(subject, m, "assignment"));
   let assignComponent = 0;
   if (subject.hasAssignment) {
     assignComponent =
@@ -581,7 +589,7 @@ export const getRequiredISA2ForGrade = (
 
   let labComponent = 0;
   const labVal = parseFloat(m.lab);
-  const labMax = parseFloat(m.labMax || subject.labMax || 20);
+  const labMax = parseFloat(markMaximum(subject, m, "lab"));
   if (subject.hasLab) {
     labComponent =
       hasLab && labMax > 0
@@ -593,7 +601,7 @@ export const getRequiredISA2ForGrade = (
   const labRounded = Math.ceil(labComponent);
 
   const esaVal = parseFloat(m.esa);
-  const esaMax = parseFloat(m.esaMax || subject.esaMax || 100);
+  const esaMax = parseFloat(markMaximum(subject, m, "esa"));
   const esaComponent = hasEsa && esaMax > 0 ? (esaVal / esaMax) * esaWeight : 0;
   const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
   const esaRounded = Math.ceil(esaScaled);

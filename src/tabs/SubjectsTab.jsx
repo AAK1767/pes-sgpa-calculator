@@ -1,4 +1,7 @@
 import React from 'react';
+import { markMaximum } from '../utils/calculations';
+import SubjectGradeExplorer from '../components/SubjectGradeExplorer';
+import SavedExamPlans from '../components/SavedExamPlans';
 import {
   Settings, ChevronDown, Undo2, Redo2,
   Download, Upload, Eraser, Plus,
@@ -40,59 +43,30 @@ function GradeStrip({ gradeDistribution, GradeMap, count }) {
   );
 }
 
-// Cards layout: the SGPA up front, with progress toward the target and the grade spread.
-function SgpaHero({ sgpa, targetSgpa, metrics, gradeDistribution, GradeMap, count }) {
-  const value = parseFloat(sgpa) || 0;
-  const target = parseFloat(targetSgpa) || 0;
-  const diff = value - target;
-  const meets = target > 0 && diff >= 0;
-
+function SemesterSummary({ sgpa, targetSgpa, metrics, gradeDistribution, GradeMap, count, startedCount, semesterName, sgpaRange }) {
+  const complete = Object.values(gradeDistribution).reduce((sum, n) => sum + n, 0);
+  const partial = startedCount > 0 && complete < count;
   return (
-    <section className="panel panel-pad" aria-label="Your SGPA">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs text-ink-3">Your SGPA so far</div>
-          <div className={`num text-5xl font-semibold leading-none md:text-6xl ${meets ? 'text-good' : 'text-ink'}`}>{sgpa}</div>
-        </div>
-        <div className="text-right">
-          {target > 0 && (
-            <>
-              <div className="text-sm text-ink-2">Target <span className="num font-semibold text-ink">{target}</span></div>
-              <div className={`num text-xs ${meets ? 'text-good' : 'text-ink-3'}`}>
-                {meets ? 'On target' : `${Math.abs(diff).toFixed(2)} below target`}
-              </div>
-            </>
-          )}
-          <div className="num mt-1 text-xs text-ink-3">{count} subjects &middot; {metrics.totalCredits} credits</div>
-        </div>
+    <section className="semester-summary" aria-label="Semester overview">
+      <div>
+        <div className="text-sm font-medium text-ink-2">{partial ? 'Possible semester SGPA' : 'Semester SGPA'}</div>
+        <div className="num my-1 text-4xl font-semibold tracking-tight sm:text-5xl">{partial ? sgpaRange.min + '–' + sgpaRange.max : startedCount ? sgpa : '—'}</div>
+        <div className="text-xs text-ink-2">{partial ? 'Range across the assessments still to come' : startedCount ? 'All assessment marks entered' : 'Enter your first mark to start'}</div>
       </div>
-
-      <div
-        className="relative mt-4 h-2 rounded-full bg-raised"
-        role="img"
-        aria-label={`SGPA ${sgpa} out of 10${target > 0 ? `, target ${target}` : ''}`}
-      >
-        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, value * 10)}%` }} />
-        {target > 0 && (
-          <div className="absolute -top-1 h-4 w-0.5 rounded bg-ink" style={{ left: `${Math.min(100, target * 10)}%` }} title={`Target ${target}`} />
-        )}
-      </div>
-      <div className="num mt-1 flex justify-between text-xs text-ink-3">
-        <span>0</span>
-        <span>10</span>
-      </div>
-
-      {count > 0 && (
-        <div className="mt-3">
-          <GradeStrip gradeDistribution={gradeDistribution} GradeMap={GradeMap} count={count} />
+      <div className="min-w-0">
+        <div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{semesterName === 'Custom/Other' ? 'Custom semester' : semesterName}</strong><span className="num text-ink-2">{metrics.totalCredits} credits</span></div>
+        <div className="semester-progress" aria-label={complete + ' of ' + count + ' subjects complete'}>
+          {Array.from({ length: count }, (_, i) => <span key={i} className={i < complete ? 'bg-accent' : i < startedCount ? 'bg-accent/45' : 'bg-line'} />)}
         </div>
-      )}
+        <div className="flex flex-wrap justify-between gap-1 text-xs text-ink-2"><span>{startedCount} of {count} subjects started · {complete} complete</span><span>Target {targetSgpa || '—'}</span></div>
+        {complete > 0 && <div className="mt-2"><GradeStrip gradeDistribution={gradeDistribution} GradeMap={GradeMap} count={complete} /></div>}
+      </div>
     </section>
   );
 }
 
 // One mark entry: "score / max" with the component name and its weight.
-function MarkField({ label, weight, scoreValue, maxValue, onScore, onMax, emphasised, wide }) {
+function MarkField({ scoreId, label, weight, scoreValue, maxValue, scoreMax, onScore, onMax, emphasised, wide }) {
   return (
     <div className={`rounded-md border bg-canvas/60 p-2 sm:p-3 ${wide ? 'col-span-2 sm:col-span-1' : ''} ${emphasised ? 'border-accent/40' : 'border-line'}`}>
       <div className="mb-1 flex items-baseline justify-between gap-1.5 sm:mb-1.5">
@@ -101,8 +75,11 @@ function MarkField({ label, weight, scoreValue, maxValue, onScore, onMax, emphas
       </div>
       <div className="flex items-center gap-1">
         <input
+          id={scoreId}
           type="number"
           inputMode="decimal"
+          min="0"
+          max={scoreMax}
           step="0.5"
           value={scoreValue}
           onChange={onScore}
@@ -137,6 +114,7 @@ export default function SubjectsTab({
   subjects,
   marks,
   expandedSubject,
+  marksOnlySubject,
   setExpandedSubject,
   undoStack,
   redoStack,
@@ -151,6 +129,8 @@ export default function SubjectsTab({
   GradingSchemes,
   metrics,
   gradeDistribution,
+  semesterName, startedCount, sgpaRange, view, setView,
+  getRequiredESAForGrade,
   getSubjectMetrics,
   getGradeInfo,
   getFinalIsaSummary,
@@ -177,19 +157,13 @@ export default function SubjectsTab({
   applyGradingSchemeToAll,
   pesuProfile,
   layout = 'classic',
-  onToggleLayout,
   sgpa = 0,
   targetSgpa = 0,
+  setTargetSgpa,
 }) {
   const isLoggedIn = !!pesuProfile;
   const isCards = layout === 'cards';
-  const [showLayoutNotice, setShowLayoutNotice] = React.useState(() => {
-    try { return localStorage.getItem('pes_layout_notice_v1') !== '1'; } catch { return false; }
-  });
-  const dismissLayoutNotice = () => {
-    setShowLayoutNotice(false);
-    try { localStorage.setItem('pes_layout_notice_v1', '1'); } catch { /* storage unavailable */ }
-  };
+  const [quickMode, setQuickMode] = React.useState('grades');
   const [presetGroup, setPresetGroup] = React.useState('Cycles');
   const [presetSearch, setPresetSearch] = React.useState('');
 
@@ -209,29 +183,33 @@ export default function SubjectsTab({
     }
   };
 
-  // Quick estimator: SGPA from hand-picked grades (defaults to each subject's top grade).
-  const hypotheticalSgpa = (() => {
-    let totalPoints = 0;
-    let totalCredits = 0;
-    subjects.forEach((sub) => {
-      const scheme = sub.customGradeMap || GradeMap;
-      const maxGradeObj = scheme.reduce((max, current) => (current.gp > max.gp ? current : max), scheme[0]);
-      const maxGrade = maxGradeObj ? maxGradeObj.grade : '';
-      const gradeLetter = manualGrades[sub.id] !== undefined ? manualGrades[sub.id] : maxGrade;
-      if (gradeLetter) {
-        const gradeObj = scheme.find((g) => g.grade === gradeLetter);
-        if (gradeObj) {
-          totalPoints += gradeObj.gp * sub.credits;
-          totalCredits += sub.credits;
-        }
+  const planRows = (view === 'plans' ? subjects : []).map(sub => {
+    const scheme = sub.customGradeMap || GradeMap;
+    const highest = scheme.reduce((best, grade) => grade.gp > best.gp ? grade : best, scheme[0]);
+    const selected = manualGrades[sub.id] ?? highest?.grade;
+    const grade = scheme.find(g => g.grade === selected);
+    const entry = marks[sub.id] || {};
+    const max = markMaximum(sub, entry, 'esa');
+    let requirement = 'Excluded';
+    if (grade) {
+      if (isFilled(entry.esa)) {
+        requirement = entry.esa + '/' + max + ' entered';
+      } else if (!['isa1', 'isa2', 'assignment', 'lab'].some(field => isFilled(entry[field]))) {
+        requirement = 'Awaiting internals';
+      } else {
+        const { safe } = getRequiredESAForGrade(sub, grade.min, true, { useMomentumInternals: true });
+        requirement = safe == null ? 'Out of reach' : safe + '/' + max + ' ESA';
       }
-    });
-    return totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00';
-  })();
+    }
+    return { id: sub.id, name: sub.name, grade: grade?.grade || '', credits: Number(sub.credits), gp: grade?.gp, requirement };
+  });
+  const planCredits = planRows.reduce((sum, row) => sum + (row.grade ? row.credits : 0), 0);
+  const planPoints = planRows.reduce((sum, row) => sum + (row.gp ?? 0) * row.credits, 0);
+  const hypotheticalSgpa = (planCredits ? planPoints / planCredits : 0).toFixed(2);
 
   const enabledWeightTotal = customTemplate.components.filter((c) => c.enabled).reduce((sum, c) => sum + c.weight, 0);
 
-  // Quick SGPA estimator helpers
+  // Exam plan draft helpers
   const estimatorGrades = GradeMap.filter((g) => g.gp > 0).map((g) => g.grade);
   const setAllEstimatorGrades = (grade) => {
     const next = {};
@@ -256,25 +234,13 @@ export default function SubjectsTab({
 
   return (
     <div className="space-y-4">
-      {isCards && showLayoutNotice && (
-        <div className="notice notice-info flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm">
-            <strong className="font-medium text-ink">New card layout.</strong>{' '}
-            Each subject now has its own card. Prefer the old one? The classic layout is still here, and you can switch any time with the layout button at the top right.
-          </p>
-          <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              onClick={() => { dismissLayoutNotice(); if (onToggleLayout) onToggleLayout(); }}
-              className="btn btn-secondary btn-sm"
-            >
-              Switch to Classic
-            </button>
-            <button type="button" onClick={dismissLayoutNotice} className="btn btn-ghost btn-sm">Got it</button>
-          </div>
-        </div>
-      )}
-
+      <SemesterSummary sgpa={sgpa} targetSgpa={targetSgpa} metrics={metrics} gradeDistribution={gradeDistribution}
+        GradeMap={GradeMap} count={subjects.length} startedCount={startedCount} semesterName={semesterName} sgpaRange={sgpaRange} />
+      <div className="view-switch" role="group" aria-label="Subject workspace">
+        <button type="button" aria-pressed={view === 'marks'} onClick={() => setView('marks')}>Enter marks</button>
+        <button type="button" aria-pressed={view === 'plans'} onClick={() => setView('plans')}><Calculator className="h-4 w-4" />Quick SGPA calculator</button>
+      </div>
+      {view === 'marks' && <>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <details className="group relative" id="subject-preset-select">
@@ -337,6 +303,10 @@ export default function SubjectsTab({
           </div>
         </details>
 
+        <button type="button" onClick={handlePesuImport} className="btn btn-ghost btn-sm shrink-0 text-ink-2" title="Optional: fill in subjects from your PESU Academy account">
+          <LogIn className="h-3.5 w-3.5" />
+          {isLoggedIn ? 'Import from PESU' : 'PESU sign-in'}
+        </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" onClick={undo} disabled={undoStack.length === 0} className="btn btn-secondary" aria-label="Undo" title="Undo (Ctrl+Z)">
             <Undo2 className="h-4 w-4" /> <span className="hidden sm:inline">Undo</span>
@@ -365,51 +335,6 @@ export default function SubjectsTab({
         </div>
       </div>
 
-      {/* PESU Academy shortcut + how-to */}
-      <div className="panel panel-pad flex items-center justify-between gap-3">
-        <details className="disclosure min-w-0 flex-1">
-          <summary>
-            <span>How this calculator works</span>
-            <Chevron />
-          </summary>
-          <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-2">
-            <p>Works for all semesters. 5-credit courses scale from 120% to 100%.</p>
-            <p>
-              After entering ISA, lab and assignment marks, open <strong className="font-medium text-ink">ESA targets</strong> to see what to score in the ESA for each grade, or <strong className="font-medium text-ink">SGPA goal</strong> to see what to score across all ESAs to hit a target SGPA.
-            </p>
-            <p>
-              It also works for any college: define your assessment pattern and grading scheme under &ldquo;Not from PES?&rdquo; at the bottom of this page.
-            </p>
-          </div>
-        </details>
-        <button type="button" onClick={handlePesuImport} className="btn btn-ghost btn-sm shrink-0 text-ink-2" title="Optional: fill in subjects from your PESU Academy account">
-          <LogIn className="h-3.5 w-3.5" />
-          {isLoggedIn ? 'Import from PESU' : 'PESU sign-in'}
-        </button>
-      </div>
-
-      {/* Summary: SGPA hero (cards layout) or grade distribution (classic layout) */}
-      {isCards ? (
-        <SgpaHero
-          sgpa={sgpa}
-          targetSgpa={targetSgpa}
-          metrics={metrics}
-          gradeDistribution={gradeDistribution}
-          GradeMap={GradeMap}
-          count={subjects.length}
-        />
-      ) : (
-        <div className="panel panel-pad">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="text-sm font-semibold text-ink">Grade distribution</h2>
-            <span className="num text-xs text-ink-3">
-              {subjects.length} subjects &middot; {metrics.totalCredits} credits
-            </span>
-          </div>
-          <GradeStrip gradeDistribution={gradeDistribution} GradeMap={GradeMap} count={subjects.length} />
-        </div>
-      )}
-
       {/* Subjects list */}
       <div>
         <p className="mb-2 text-sm text-ink-3">
@@ -432,6 +357,7 @@ export default function SubjectsTab({
             const isaTotalDisplay = Math.ceil(finalIsa.total).toString();
             const isaMaxDisplay = formatIsaValue(finalIsa.max);
             const isExpanded = expandedSubject === subject.id;
+            const showMarks = isCards || isExpanded || marksOnlySubject === subject.id;
             const hasLabComponent = subject.hasLab || ((weights?.lab ?? 0) > 0);
             const hasAssignmentComponent = subject.hasAssignment || (weights?.assignment > 0);
             const showTotalWeight = hasLabComponent && totalWeight > 100;
@@ -443,30 +369,47 @@ export default function SubjectsTab({
               {
                 key: 'isa1', show: subject.hasIsa1 !== false, label: isa1Label,
                 weight: subject.customConfig ? weights.isa1 : subject.isaWeight,
-                max: marks[subject.id]?.isa1Max ?? subject.isa1Max ?? 40,
+                max: markMaximum(subject, m, 'isa1'),
               },
               {
                 key: 'isa2', show: subject.hasIsa2 !== false, label: isa2Label,
                 weight: subject.customConfig ? weights.isa2 : subject.isaWeight,
-                max: marks[subject.id]?.isa2Max ?? subject.isa2Max ?? 40,
+                max: markMaximum(subject, m, 'isa2'),
               },
               {
                 key: 'assignment', show: hasAssignmentComponent, label: assignmentLabel,
                 weight: subject.customConfig ? weights.assignment : subject.assignmentWeight,
-                max: marks[subject.id]?.assignmentMax ?? subject.assignmentMax ?? 10,
+                max: markMaximum(subject, m, 'assignment'),
               },
               {
                 key: 'lab', show: subject.hasLab || (weights?.lab > 0), label: labels?.lab || 'Lab',
                 weight: subject.customConfig ? weights.lab : subject.labWeight,
-                max: marks[subject.id]?.labMax ?? 20,
+                max: markMaximum(subject, m, 'lab'),
               },
               {
                 key: 'esa', show: true, label: labels?.esa || 'ESA', emphasised: true,
                 weight: subject.customConfig ? weights.esa : subject.esaWeight,
-                max: marks[subject.id]?.esaMax ?? subject.esaMax ?? 100,
+                max: markMaximum(subject, m, 'esa'),
               },
             ].filter((s) => s.show);
             const enteredCount = slots.filter((s) => isFilled(m[s.key])).length;
+            const complete = enteredCount === slots.length;
+            const scoreDisplay = (
+              <>
+                <div className={`num whitespace-nowrap text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>
+                  {enteredCount ? <>{finalScore}<span className="text-xs font-normal text-ink-3">/100</span></> : '—'}
+                </div>
+                {showTotalWeight && <div className="num mt-1 text-xs text-ink-3">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</div>}
+              </>
+            );
+            const gradeBadge = enteredCount > 0 ? (
+              <span className="flex flex-col items-center" title={complete ? 'Final grade' : 'Grade from entered marks only'}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`}>
+                  {gradeInfo.grade}
+                </span>
+                {!complete && <span className="mt-0.5 text-xs text-ink-3">So far</span>}
+              </span>
+            ) : null;
 
             return (
               <div
@@ -479,7 +422,7 @@ export default function SubjectsTab({
                   <div className="p-3 md:p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-[15px] font-semibold text-ink md:text-base" title={subject.name}>{subject.name}</h3>
+                        <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base" title={subject.name}>{subject.name}</h3>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
                           <span>{subject.credits} credits</span>
                           <span aria-hidden="true">&middot;</span>
@@ -489,14 +432,9 @@ export default function SubjectsTab({
                       </div>
                       <div className="flex shrink-0 items-center gap-2.5">
                         <div className="text-right">
-                          <div className={`num text-2xl font-semibold leading-none ${gradeInfo.color}`}>{finalScore}</div>
-                          <div className="mt-1 text-xs text-ink-3">
-                            {showTotalWeight ? `actual ${rawScoreLabel}/${totalWeightLabel}` : 'out of 100'}
-                          </div>
+                          {scoreDisplay}
                         </div>
-                        <div className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`} aria-label={`Grade ${gradeInfo.grade}`}>
-                          {gradeInfo.grade}
-                        </div>
+                        {gradeBadge}
                       </div>
                     </div>
                     <div
@@ -504,7 +442,7 @@ export default function SubjectsTab({
                       role="img"
                       aria-label={`Score ${finalScore} out of 100`}
                     >
-                      <div className={`h-full rounded-full ${gradeInfo.bg}`} style={{ width: `${Math.min(100, Math.max(0, Number(finalScore) || 0))}%` }} />
+                      <div className={`h-full rounded-full ${enteredCount ? gradeInfo.bg : 'bg-raised !text-ink-3'}`} style={{ width: `${Math.min(100, Math.max(0, Number(finalScore) || 0))}%` }} />
                     </div>
                   </div>
                 )}
@@ -513,11 +451,11 @@ export default function SubjectsTab({
                 <button
                   type="button"
                   className={`${isCards ? 'hidden' : 'flex'} w-full items-center justify-between gap-3 p-3 text-left md:p-4`}
-                  onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}
-                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedSubject(showMarks ? null : subject.id)}
+                  aria-expanded={showMarks}
                 >
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-[15px] font-semibold text-ink md:text-base">{subject.name}</h3>
+                    <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base">{subject.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
                       <span>{subject.credits} credits</span>
                       <span aria-hidden="true">&middot;</span>
@@ -528,20 +466,15 @@ export default function SubjectsTab({
 
                   <div className="flex shrink-0 items-center gap-3">
                     <div className="text-right">
-                      <div className={`num text-2xl font-semibold leading-none ${gradeInfo.color}`}>{finalScore}</div>
-                      <div className="mt-1 text-xs text-ink-3">
-                        {showTotalWeight ? `actual ${rawScoreLabel}/${totalWeightLabel}` : 'out of 100'}
-                      </div>
+                      {scoreDisplay}
                     </div>
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`} aria-label={`Grade ${gradeInfo.grade}`}>
-                      {gradeInfo.grade}
-                    </div>
-                    <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                    {gradeBadge}
+                    <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${showMarks ? 'rotate-180' : ''}`} />
                   </div>
                 </button>
 
                 {/* Expanded content */}
-                {(isExpanded || isCards) && (
+                {showMarks && (
                   <div className="space-y-4 border-t border-line p-3 md:p-4">
                     {/* Mark inputs */}
                     <div className={isCards
@@ -551,12 +484,14 @@ export default function SubjectsTab({
                       {slots.map((slot, slotIdx) => (
                         <MarkField
                           key={slot.key}
+                          scoreId={`subject-mark-${subject.id}-${slot.key}`}
                           wide={slots.length % 2 === 1 && slotIdx === slots.length - 1}
                           label={slot.label}
                           weight={slot.weight}
                           emphasised={slot.emphasised}
                           scoreValue={marks[subject.id]?.[slot.key] ?? ''}
-                          maxValue={slot.max}
+                          maxValue={m[slot.key + 'Max'] ?? slot.max}
+                          scoreMax={slot.max}
                           onScore={(e) => handleMarkChange(subject.id, slot.key, e.target.value)}
                           onMax={(e) => handleMarkChange(subject.id, `${slot.key}Max`, e.target.value)}
                         />
@@ -578,7 +513,7 @@ export default function SubjectsTab({
                       </button>
                     )}
 
-                    {(!isCards || isExpanded) && (
+                    {isExpanded && (
                     <>
                     {/* Result summary */}
                     <div className="inset space-y-3 p-3 text-sm">
@@ -807,39 +742,57 @@ export default function SubjectsTab({
         </div>
       </div>
 
-      {/* Quick SGPA estimator */}
-      <details className="disclosure panel">
-        <summary className="p-4">
-          <span className="flex items-center gap-3">
-            <Calculator className="h-5 w-5 text-ink-3" />
-            <span className="text-left">
-              <span className="block text-sm font-semibold text-ink">Quick SGPA estimator</span>
-              <span className="block text-xs font-normal text-ink-3">Pick a grade for each subject to see the SGPA it gives</span>
-            </span>
-          </span>
-          <Chevron />
-        </summary>
+      {/* PESU Academy shortcut + how-to */}
+      <div className="panel panel-pad flex items-center justify-between gap-3">
+        <details className="disclosure min-w-0 flex-1">
+          <summary>
+            <span>How this calculator works</span>
+            <Chevron />
+          </summary>
+          <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-2">
+            <p>Works for all semesters. 5-credit courses scale from 120% to 100%.</p>
+            <p>
+              After entering ISA, lab and assignment marks, open <strong className="font-medium text-ink">ESA targets</strong> to see what to score in the ESA for each grade, or <strong className="font-medium text-ink">SGPA goal</strong> to see what to score across all ESAs to hit a target SGPA.
+            </p>
+            <p>
+              It also works for any college: define your assessment pattern and grading scheme under &ldquo;Not from PES?&rdquo; at the bottom of this page.
+            </p>
+          </div>
+        </details>
 
-        <div className="space-y-4 border-t border-line p-4">
+      </div>
+
+      </>}
+      {view === 'plans' && <section className="panel panel-pad space-y-4">
+          <div><h2 className="text-lg font-semibold">Quick SGPA calculator</h2>
+            <p className="mt-1 text-sm text-ink-2">Pick an expected grade for each subject to calculate your credit-weighted SGPA instantly. Tap a selected grade to exclude that subject. Subjects start at their highest grade.</p></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="inset p-3">
-              <div className="text-xs text-ink-3">SGPA with these grades</div>
-              <div className="num mt-1 text-3xl font-semibold leading-none text-accent">{hypotheticalSgpa}</div>
+              <div className="text-xs text-ink-3">SGPA with these grades · {planCredits} credits</div>
+              <div className="num mt-1 text-3xl font-semibold leading-none text-accent">{planCredits ? hypotheticalSgpa : '—'}</div>
             </div>
             <div className="inset p-3">
               <div className="text-xs text-ink-3">Compared with your SGPA now ({sgpa})</div>
-              <div className={`num mt-1 text-xl font-semibold ${estimated >= currentSgpaNum ? 'text-good' : 'text-bad'}`}>{formatDelta(estimated - currentSgpaNum)}</div>
+              <div className={`num mt-1 text-xl font-semibold ${estimated >= currentSgpaNum ? 'text-good' : 'text-bad'}`}>{planCredits ? formatDelta(estimated - currentSgpaNum) : '—'}</div>
             </div>
             <div className="inset p-3">
               <div className="text-xs text-ink-3">{targetSgpaNum > 0 ? `Compared with your target (${targetSgpaNum})` : 'No target set'}</div>
               {targetSgpaNum > 0 ? (
-                <div className={`num mt-1 text-xl font-semibold ${estimated >= targetSgpaNum ? 'text-good' : 'text-bad'}`}>{formatDelta(estimated - targetSgpaNum)}</div>
+                <div className={`num mt-1 text-xl font-semibold ${estimated >= targetSgpaNum ? 'text-good' : 'text-bad'}`}>{planCredits ? formatDelta(estimated - targetSgpaNum) : '—'}</div>
               ) : (
-                <div className="mt-1 text-sm text-ink-3">Set one on the Analysis tab</div>
+                <div className="mt-1 text-sm text-ink-3">Set a target in Subject forecast</div>
               )}
             </div>
           </div>
 
+          <div className="seg" role="group" aria-label="Quick calculator mode">
+            <button type="button" className="seg-item" aria-pressed={quickMode === 'grades'} onClick={() => setQuickMode('grades')}>Grade selection</button>
+            <button type="button" className="seg-item" aria-pressed={quickMode === 'solve'} onClick={() => setQuickMode('solve')}>Subject forecast</button>
+          </div>
+          {quickMode === 'solve' && <SubjectGradeExplorer subjects={subjects} rows={planRows} marks={marks} defaultScheme={GradeMap}
+            target={targetSgpa} setTarget={setTargetSgpa} getRequiredESAForGrade={getRequiredESAForGrade}
+            selectGrade={(id, grade) => setManualGrades(prev => ({ ...prev, [id]: grade }))} />}
+          {quickMode === 'grades' && <>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs text-ink-3">Set every subject to</span>
             {estimatorGrades.map((grade) => (
@@ -857,21 +810,25 @@ export default function SubjectsTab({
             </button>
           </div>
 
-          <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+          <div className="space-y-2">
             {subjects.length === 0 ? (
               <div className="py-4 text-center text-sm text-ink-3">No subjects added yet.</div>
             ) : (
               subjects.map((sub) => {
                 const scheme = sub.customGradeMap || GradeMap;
-                const maxGradeObj = scheme.reduce((max, current) => (current.gp > max.gp ? current : max), scheme[0]);
-                const maxGrade = maxGradeObj ? maxGradeObj.grade : '';
-                const selectedGrade = manualGrades[sub.id] !== undefined ? manualGrades[sub.id] : maxGrade;
+                const row = planRows.find(item => item.id === sub.id);
+                const selectedGrade = row.grade;
+                const byPoints = [...scheme].sort((a, b) => a.gp - b.gp);
+                const adjacent = byPoints.find(g => g.gp > row.gp) ?? byPoints.findLast(g => g.gp < row.gp);
+                const movement = adjacent && planCredits > 0 ? (adjacent.gp - row.gp) * row.credits / planCredits : null;
 
                 return (
                   <div key={sub.id} className="flex flex-col gap-2 rounded-md border border-line bg-canvas/60 p-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                     <div className="min-w-0 sm:flex-1">
                       <div className="truncate text-sm font-medium text-ink" title={sub.name}>{sub.name}</div>
-                      <div className="text-xs text-ink-3">{sub.credits} credits</div>
+                      <div className="text-xs text-ink-3">{sub.credits} credits
+                        {movement != null && <> · {selectedGrade} → {adjacent.grade} gives {formatDelta(movement)} SGPA</>}
+                      </div>
                     </div>
                     <div role="group" aria-label={`Grade for ${sub.name}`} className="flex flex-wrap gap-1">
                       {scheme.map((g) => {
@@ -903,11 +860,16 @@ export default function SubjectsTab({
               Reset grades
             </button>
           </div>
-        </div>
-      </details>
+          </>}
+          <details className="disclosure border-t border-line pt-4">
+            <summary>Save or compare two snapshots <Chevron /></summary>
+            <SavedExamPlans key={JSON.stringify(subjects.map(s => [s.id, s.name]))}
+            rows={planRows} sgpa={hypotheticalSgpa} credits={planCredits} />
+          </details>
+      </section>}
 
       {/* Custom template builder */}
-      <div className="panel overflow-hidden">
+      {view === 'marks' && <div className="panel overflow-hidden">
         <button
           type="button"
           onClick={() => setShowTemplateBuilder(!showTemplateBuilder)}
@@ -1128,7 +1090,7 @@ export default function SubjectsTab({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

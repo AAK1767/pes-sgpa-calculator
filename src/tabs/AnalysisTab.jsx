@@ -1,5 +1,6 @@
+import GradeRequirementsTable from '../components/GradeRequirementsTable';
 import React from 'react';
-import { Check, X, ChevronDown, Lightbulb } from 'lucide-react';
+import { Check, ChevronDown, Lightbulb } from 'lucide-react';
 import { getRequiredISA2ForGrade as getRequiredISA2ForGradePure } from '../utils/calculations';
 
 function Chevron() {
@@ -39,6 +40,7 @@ function Secured() {
 }
 
 export default function AnalysisTab({
+  onOpenMark,
   targetSgpa,
   setTargetSgpa,
   sgpaRange,
@@ -97,6 +99,10 @@ export default function AnalysisTab({
   });
 
   const renderEsaCell = (safeScore, minScore, targetScore, requiresRounding, subId) => {
+    const entry = marks[subId] || {};
+    if (!['isa1', 'isa2', 'assignment', 'lab'].some(field => entry[field] != null && entry[field] !== '')) {
+      return <span className="text-xs text-ink-3">Awaiting internals</span>;
+    }
     if (safeScore === null) {
       // Find highest achievable grade
       const subReq = minimumPassingTable.find((s) => s.id === subId);
@@ -204,7 +210,7 @@ export default function AnalysisTab({
       <section className="panel panel-pad">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-base font-semibold text-ink">Your target</h2>
+            <h2 className="text-base font-semibold text-ink">SGPA target</h2>
             <p className="text-sm text-ink-2">Set the SGPA you are aiming for.</p>
           </div>
           <label className="flex items-center gap-3 rounded-md border border-line-strong bg-surface px-3 py-2">
@@ -253,7 +259,7 @@ export default function AnalysisTab({
       {/* Per-subject targets */}
       <section className="panel panel-pad">
         <div className="mb-3">
-          <h2 className="text-base font-semibold text-ink">What you need in each ESA</h2>
+          <h2 className="text-base font-semibold text-ink">ESA requirements by subject</h2>
           <p className="text-sm text-ink-2">Marks needed in the ESA, based on how you are doing in the internals.</p>
         </div>
 
@@ -418,8 +424,8 @@ export default function AnalysisTab({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="table-clean">
-              <thead>
+            <table className="table-clean isa-planner">
+              <thead className="sr-only md:not-sr-only">
                 <tr>
                   <th>Subject</th>
                   <th className="text-center">Assumed ESA</th>
@@ -431,18 +437,19 @@ export default function AnalysisTab({
               <tbody>
                 {isa2PlannerData.map((sub) => (
                   <tr key={sub.id}>
-                    <td className="max-w-[170px] sm:max-w-none">
-                      <div className="truncate font-medium" title={sub.name}>{sub.name}</div>
+                    <td className="isa-subject">
+                      <div className="break-words font-medium" title={sub.name}>{sub.name}</div>
                       <div className="text-xs text-ink-3">{sub.credits} credits</div>
                     </td>
 
                     {sub.status === 'N/A' ? (
-                      <td colSpan={4} className="text-center text-xs text-ink-3">
+                      <td style={{ gridColumn: "1 / -1" }} colSpan={4} className="text-center text-xs text-ink-3">
                         No ISA 2 exam for this subject
                       </td>
                     ) : (
                       <>
                         <td className="text-center">
+                          <span className="block text-xs text-ink-3 md:hidden">Assumed ESA</span>
                           <input
                             type="number"
                             min="0"
@@ -467,9 +474,9 @@ export default function AnalysisTab({
                             className="input num mx-auto w-16 px-1 py-1 text-center"
                           />
                         </td>
-                        <td className="text-center">{renderIsa2Cell(sub.passNeeded, 40, sub.id)}</td>
-                        <td className="text-center">{renderIsa2Cell(sub.aNeeded, 80, sub.id)}</td>
-                        <td className="text-center">{renderIsa2Cell(sub.sNeeded, 90, sub.id)}</td>
+                        <td className="text-center"><span className="block text-xs text-ink-3 md:hidden">Pass</span>{renderIsa2Cell(sub.passNeeded, 40, sub.id)}</td>
+                        <td className="text-center"><span className="block text-xs text-ink-3 md:hidden">A</span>{renderIsa2Cell(sub.aNeeded, 80, sub.id)}</td>
+                        <td className="text-center"><span className="block text-xs text-ink-3 md:hidden">S</span>{renderIsa2Cell(sub.sNeeded, 90, sub.id)}</td>
                       </>
                     )}
                   </tr>
@@ -484,78 +491,12 @@ export default function AnalysisTab({
       <details className="disclosure panel">
         <summary className="p-4">
           <span className="text-left">
-            <span className="block text-sm font-semibold text-ink">Minimum ESA scores for every grade</span>
-            <span className="block text-xs font-normal text-ink-3">A quick reference for each subject</span>
+            <span className="block text-sm font-semibold text-ink">Marks needed by grade</span>
           </span>
           <Chevron />
         </summary>
 
-        <div className="space-y-4 overflow-x-auto border-t border-line p-4">
-          <table className="table-clean">
-            <thead>
-              <tr>
-                <th>Subject</th>
-                {['E (40)', 'D (50)', 'C (60)', 'B (70)', 'A (80)', 'S (90)'].map((h) => (
-                  <th key={h} className="text-center">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {minimumPassingTable.map((sub) => (
-                <tr key={sub.id}>
-                  <td className="max-w-[170px] sm:max-w-none">
-                    <div className="truncate font-medium" title={sub.name}>{sub.name}</div>
-                    <div className="text-xs text-ink-3">{sub.credits} credits &middot; ESA out of {sub.esaMax}</div>
-                  </td>
-
-                  {['E', 'D', 'C', 'B', 'A', 'S'].map((grade) => {
-                    const req = sub.gradeRequirements.find((g) => g.grade === grade);
-                    const isa2MiniLine = req?.showIsa2Needed ? (
-                      req.isa2Needed === null ? (
-                        <div className="text-xs leading-none text-bad">ISA 2: not possible</div>
-                      ) : (
-                        <div className="num text-xs leading-none text-ink-3">ISA 2: {req.isa2Needed}/{req.isa2Max}</div>
-                      )
-                    ) : null;
-                    return (
-                      <td key={grade} className="text-center">
-                        {!req?.possible ? (
-                          <div className="space-y-1">
-                            <X className="mx-auto h-4 w-4 text-bad" aria-label="Not possible" />
-                            {isa2MiniLine}
-                          </div>
-                        ) : req.alreadyAchieved ? (
-                          <div className="space-y-1">
-                            <Check className="mx-auto h-4 w-4 text-good" aria-label="Already achieved" />
-                            {isa2MiniLine}
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <span className={`num font-semibold ${req.requiresRounding || req.hard ? 'text-warn' : 'text-ink'}`}>
-                              {req.requiredEsa}
-                              {req.requiresRounding && '*'}
-                            </span>
-                            {req.minimumEsa !== null && req.minimumEsa < req.requiredEsa && (
-                              <div className="num text-xs text-ink-3">({req.minimumEsa})</div>
-                            )}
-                            {isa2MiniLine}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-ink-3">
-            <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-good" /> Already achieved</span>
-            <span className="flex items-center gap-1"><X className="h-3.5 w-3.5 text-bad" /> Not possible</span>
-            <span><span className="font-medium text-warn">Amber</span> = above 75, or needs rounding luck (*)</span>
-            <span><span className="num">(xx)</span> best case with rounding</span>
-          </div>
-        </div>
+        <GradeRequirementsTable rows={minimumPassingTable} marks={marks} onOpenMark={onOpenMark} className="border-t border-line p-4" />
       </details>
     </div>
   );

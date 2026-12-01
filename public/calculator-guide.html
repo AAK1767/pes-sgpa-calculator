@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Calculate SGPA, CGPA and Attendance | PESU Calculator</title>
+  <meta name="description" content="Work through credit-weighted SGPA and CGPA examples, estimate the effect of a grade change, and calculate how one missed class affects attendance.">
+  <link rel="canonical" href="https://pes-sgpa-calculator.vercel.app/calculator-guide.html">
+  <link rel="icon" href="/logo.png">
+  <style>
+    :root {color-scheme:light dark;font:100%/1.6 system-ui,sans-serif}
+    body {max-width:44rem;margin:auto;padding:2rem 1rem 4rem}
+    h1,h2 {line-height:1.2} h2 {margin-top:2rem} a {color:light-dark(#106552,#89d4b4)}
+    nav {border-bottom:1px solid GrayText;padding-bottom:1rem}
+  </style>
+</head>
+<body>
+  <nav aria-label="Site"><a href="/">PESU Calculator</a></nav>
+  <main>
+    <h1>SGPA, CGPA and attendance formulas</h1>
+    <h2>How is semester SGPA calculated?</h2>
+    <p>Multiply each subject's grade points by its credits. Add those products and divide by the total semester credits. Use the grade points assigned to each letter grade in your selected grading scheme.</p>
+    <p>For example, a 4-credit subject at 9 points contributes 36 points, and a 2-credit subject at 8 points contributes 16. Together they give (36 + 16) / 6 = <strong>8.67 SGPA</strong>.</p>
+    <p>To estimate the impact of improving one grade, divide the extra weighted points by your semester credits. In a 24-credit semester, moving a 5-credit course from 8 to 9 points adds 5 / 24, or about <strong>0.21 SGPA</strong>. <a href="/">Open the SGPA calculator</a>.</p>
+    <h2>How do semester credits affect CGPA?</h2>
+    <p>Weight each semester's SGPA by its credits. For a 20-credit semester at 8.00 and a 24-credit semester at 9.00, the combined CGPA is (20 × 8 + 24 × 9) / 44 = <strong>8.55</strong>. The second semester contributes more because it carries more credits. <a href="/#/cgpa">Calculate your CGPA</a>.</p>
+    <h2>What happens if you miss one class?</h2>
+    <p>Attendance percentage is 100 × classes attended / classes held. If you have attended 24 of 30 classes, your attendance is 80%. Missing the next class changes the denominator to 31 and keeps the numerator at 24, giving <strong>77.42%</strong>. A cancelled class changes neither count.</p>
+    <p>Use the figures for the individual subject when deciding which period to skip. <a href="/#/attendance">Open the attendance planner</a>.</p>
+  </main>
+</body>
+</html>
