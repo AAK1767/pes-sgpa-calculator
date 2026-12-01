@@ -374,49 +374,6 @@ export default function PesuAcademyTab({ loadPreset, setActiveTab, onSendToPlann
             )}
           </section>
 
-          {/* Preset detection */}
-          <details className="disclosure panel">
-            <summary className="p-4">
-              <span className="text-left">
-                <span className="block text-sm font-semibold text-ink">Load your current semester into the calculator</span>
-                <span className="block text-xs font-normal text-ink-3">We detect the right preset from your profile</span>
-              </span>
-              <ChevronDown className="chev" />
-            </summary>
-            <div className="space-y-4 border-t border-line p-4">
-              <p className="text-sm text-ink-2">{mapping?.message}</p>
-
-              {mapping?.status === 'matched' && (
-                <button type="button" onClick={() => handlePrefill(mapping.presetName)} className="btn btn-primary">
-                  Load {mapping.presetName} <ArrowRight className="h-4 w-4" />
-                </button>
-              )}
-
-              {mapping?.status === 'cycle-choice' && (
-                <div className="flex flex-wrap gap-2">
-                  {mapping.cycleOptions.map((cycle) => (
-                    <button key={cycle} type="button" onClick={() => handlePrefill(cycle)} className="btn btn-primary">
-                      {cycle} <ArrowRight className="h-4 w-4" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {(mapping?.status === 'no-preset' || mapping?.status === 'unknown') && (
-                <div className="flex flex-wrap gap-2">
-                  {mapping.fallback && (
-                    <button type="button" onClick={() => handlePrefill(mapping.fallback)} className="btn btn-secondary">
-                      Load an editable template <ArrowRight className="h-4 w-4" />
-                    </button>
-                  )}
-                  <button type="button" onClick={() => setActiveTab('subjects')} className="btn btn-secondary">
-                    Go to Subjects <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </details>
-
           {/* Academic data */}
           <section id="academic-data-section" className="pt-2">
             <h2 className="text-base font-semibold text-ink">Your academic data</h2>
@@ -501,9 +458,50 @@ export default function PesuAcademyTab({ loadPreset, setActiveTab, onSendToPlann
 
       {/* Attribution */}
       <section className="panel panel-pad">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Github className="h-4 w-4" /> Powered by PESUAuth
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Github className="h-4 w-4" /> Powered by PESUAuth
+          </h2>
+          {isLoggedIn && (
+            <details className="disclosure group min-w-0 max-w-full">
+              <summary className="inline-flex w-fit items-center gap-1 text-xs text-ink-2">
+                Load semester <ChevronDown className="h-3 w-3 group-open:rotate-180" />
+              </summary>
+            <div className="w-full space-y-2 rounded-md border border-line bg-surface p-3">
+              <p className="text-sm text-ink-2">{mapping?.message}</p>
+
+              {mapping?.status === 'matched' && (
+                <button type="button" onClick={() => handlePrefill(mapping.presetName)} className="btn btn-primary">
+                  Load {mapping.presetName} <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
+
+              {mapping?.status === 'cycle-choice' && (
+                <div className="flex flex-wrap gap-2">
+                  {mapping.cycleOptions.map((cycle) => (
+                    <button key={cycle} type="button" onClick={() => handlePrefill(cycle)} className="btn btn-primary">
+                      {cycle} <ArrowRight className="h-4 w-4" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {(mapping?.status === 'no-preset' || mapping?.status === 'unknown') && (
+                <div className="flex flex-wrap gap-2">
+                  {mapping.fallback && (
+                    <button type="button" onClick={() => handlePrefill(mapping.fallback)} className="btn btn-secondary">
+                      Load an editable template <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setActiveTab('subjects')} className="btn btn-secondary">
+                    Go to Subjects <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+            </details>
+          )}
+        </div>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
           Sign-in uses the community, open-source{' '}
           <a
