@@ -123,11 +123,8 @@ export default function AttendanceTab({
 
   return (
     <div className="space-y-4">
-      {isLoggedIn && portalData && (
-        <div className="notice notice-info">
-          <p>Select a teaching date to plan which classes to attend.</p>
-          {formattedLastSynced && <p className="mt-1 text-xs text-ink-3">Last synced {formattedLastSynced}</p>}
-        </div>
+      {isLoggedIn && portalData && formattedLastSynced && (
+        <p className="text-xs text-ink-3">Last synced {formattedLastSynced}</p>
       )}
 
       <InteractiveAttendancePlanner

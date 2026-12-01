@@ -37,7 +37,7 @@ export default function ReverseTab({
       <section className="panel panel-pad space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <label className="block">
-            <span className="label">The SGPA you want</span>
+            <span className="label">Target SGPA</span>
             <input
               type="number"
               step="0.1"
@@ -54,7 +54,7 @@ export default function ReverseTab({
           </label>
 
           <div>
-            <span className="label">How safe should the ESA scores be?</span>
+            <span className="label">ESA score margin</span>
             <div className="seg" role="group" aria-label="ESA mode">
               <button type="button" className="seg-item" aria-pressed={reverseEsaMode === 'safe'} onClick={() => setReverseEsaMode('safe')}>Safe</button>
               <button type="button" className="seg-item" aria-pressed={reverseEsaMode === 'min'} onClick={() => setReverseEsaMode('min')}>Minimum</button>
@@ -78,7 +78,7 @@ export default function ReverseTab({
             <Scale className="h-4 w-4" /> Balanced
           </button>
           <button type="button" onClick={() => onCompareGrades(shuffledResults || reverseResults.results)} className="btn btn-secondary btn-sm">
-            Compare these grades
+            Try in Quick SGPA calculator
           </button>
           {shuffledResults && (
             <button type="button" onClick={() => setShuffledResults(null)} className="btn btn-ghost btn-sm">

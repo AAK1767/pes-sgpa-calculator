@@ -1,5 +1,6 @@
 import React from 'react';
 import { markMaximum } from '../utils/calculations';
+import SubjectGradeExplorer from '../components/SubjectGradeExplorer';
 import SavedExamPlans from '../components/SavedExamPlans';
 import {
   Settings, ChevronDown, Undo2, Redo2,
@@ -156,9 +157,11 @@ export default function SubjectsTab({
   layout = 'classic',
   sgpa = 0,
   targetSgpa = 0,
+  setTargetSgpa,
 }) {
   const isLoggedIn = !!pesuProfile;
   const isCards = layout === 'cards';
+  const [quickMode, setQuickMode] = React.useState('grades');
   const [presetGroup, setPresetGroup] = React.useState('Cycles');
   const [presetSearch, setPresetSearch] = React.useState('');
 
@@ -233,7 +236,7 @@ export default function SubjectsTab({
         GradeMap={GradeMap} count={subjects.length} startedCount={startedCount} semesterName={semesterName} sgpaRange={sgpaRange} />
       <div className="view-switch" role="group" aria-label="Subject workspace">
         <button type="button" aria-pressed={view === 'marks'} onClick={() => setView('marks')}>Enter marks</button>
-        <button type="button" aria-pressed={view === 'plans'} onClick={() => setView('plans')}><Calculator className="h-4 w-4" />Compare exam plans</button>
+        <button type="button" aria-pressed={view === 'plans'} onClick={() => setView('plans')}><Calculator className="h-4 w-4" />Quick SGPA calculator</button>
       </div>
       {view === 'marks' && <>
       {/* Toolbar */}
@@ -403,7 +406,7 @@ export default function SubjectsTab({
                   <div className="p-3 md:p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-[15px] font-semibold text-ink md:text-base" title={subject.name}>{subject.name}</h3>
+                        <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base" title={subject.name}>{subject.name}</h3>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
                           <span>{subject.credits} credits</span>
                           <span aria-hidden="true">&middot;</span>
@@ -439,7 +442,7 @@ export default function SubjectsTab({
                   aria-expanded={isExpanded}
                 >
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-[15px] font-semibold text-ink md:text-base">{subject.name}</h3>
+                    <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base">{subject.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
                       <span>{subject.credits} credits</span>
                       <span aria-hidden="true">&middot;</span>
@@ -750,27 +753,35 @@ export default function SubjectsTab({
 
       </>}
       {view === 'plans' && <section className="panel panel-pad space-y-4">
-          <div><h2 className="text-lg font-semibold">Exam plan draft</h2>
-            <p className="mt-1 text-sm text-ink-2">Pick the grades you want to aim for, then save two plans to compare.</p></div>
+          <div><h2 className="text-lg font-semibold">Quick SGPA calculator</h2>
+            <p className="mt-1 text-sm text-ink-2">Pick an expected grade for each subject to calculate your credit-weighted SGPA instantly. Tap a selected grade to exclude that subject. Subjects start at their highest grade.</p></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="inset p-3">
-              <div className="text-xs text-ink-3">SGPA with these grades</div>
-              <div className="num mt-1 text-3xl font-semibold leading-none text-accent">{hypotheticalSgpa}</div>
+              <div className="text-xs text-ink-3">SGPA with these grades · {planCredits} credits</div>
+              <div className="num mt-1 text-3xl font-semibold leading-none text-accent">{planCredits ? hypotheticalSgpa : '—'}</div>
             </div>
             <div className="inset p-3">
               <div className="text-xs text-ink-3">Compared with your SGPA now ({sgpa})</div>
-              <div className={`num mt-1 text-xl font-semibold ${estimated >= currentSgpaNum ? 'text-good' : 'text-bad'}`}>{formatDelta(estimated - currentSgpaNum)}</div>
+              <div className={`num mt-1 text-xl font-semibold ${estimated >= currentSgpaNum ? 'text-good' : 'text-bad'}`}>{planCredits ? formatDelta(estimated - currentSgpaNum) : '—'}</div>
             </div>
             <div className="inset p-3">
               <div className="text-xs text-ink-3">{targetSgpaNum > 0 ? `Compared with your target (${targetSgpaNum})` : 'No target set'}</div>
               {targetSgpaNum > 0 ? (
-                <div className={`num mt-1 text-xl font-semibold ${estimated >= targetSgpaNum ? 'text-good' : 'text-bad'}`}>{formatDelta(estimated - targetSgpaNum)}</div>
+                <div className={`num mt-1 text-xl font-semibold ${estimated >= targetSgpaNum ? 'text-good' : 'text-bad'}`}>{planCredits ? formatDelta(estimated - targetSgpaNum) : '—'}</div>
               ) : (
-                <div className="mt-1 text-sm text-ink-3">Set one on the Analysis tab</div>
+                <div className="mt-1 text-sm text-ink-3">Set a target in Subject forecast</div>
               )}
             </div>
           </div>
 
+          <div className="seg" role="group" aria-label="Quick calculator mode">
+            <button type="button" className="seg-item" aria-pressed={quickMode === 'grades'} onClick={() => setQuickMode('grades')}>Grade selection</button>
+            <button type="button" className="seg-item" aria-pressed={quickMode === 'solve'} onClick={() => setQuickMode('solve')}>Subject forecast</button>
+          </div>
+          {quickMode === 'solve' && <SubjectGradeExplorer subjects={subjects} rows={planRows} marks={marks} defaultScheme={GradeMap}
+            target={targetSgpa} setTarget={setTargetSgpa} getRequiredESAForGrade={getRequiredESAForGrade}
+            selectGrade={(id, grade) => setManualGrades(prev => ({ ...prev, [id]: grade }))} />}
+          {quickMode === 'grades' && <>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs text-ink-3">Set every subject to</span>
             {estimatorGrades.map((grade) => (
@@ -778,7 +789,7 @@ export default function SubjectsTab({
                 key={grade}
                 type="button"
                 onClick={() => setAllEstimatorGrades(grade)}
-                className="num min-w-[2rem] rounded-md border border-line-strong bg-surface px-2 py-1 text-xs font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
+                className="num min-h-11 min-w-11 sm:min-h-0 sm:min-w-[2rem] rounded-md border border-line-strong bg-surface px-2 py-1 text-xs font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
               >
                 {grade}
               </button>
@@ -788,21 +799,25 @@ export default function SubjectsTab({
             </button>
           </div>
 
-          <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+          <div className="space-y-2">
             {subjects.length === 0 ? (
               <div className="py-4 text-center text-sm text-ink-3">No subjects added yet.</div>
             ) : (
               subjects.map((sub) => {
                 const scheme = sub.customGradeMap || GradeMap;
-                const maxGradeObj = scheme.reduce((max, current) => (current.gp > max.gp ? current : max), scheme[0]);
-                const maxGrade = maxGradeObj ? maxGradeObj.grade : '';
-                const selectedGrade = manualGrades[sub.id] !== undefined ? manualGrades[sub.id] : maxGrade;
+                const row = planRows.find(item => item.id === sub.id);
+                const selectedGrade = row.grade;
+                const byPoints = [...scheme].sort((a, b) => a.gp - b.gp);
+                const adjacent = byPoints.find(g => g.gp > row.gp) ?? byPoints.findLast(g => g.gp < row.gp);
+                const movement = adjacent && planCredits > 0 ? (adjacent.gp - row.gp) * row.credits / planCredits : null;
 
                 return (
                   <div key={sub.id} className="flex flex-col gap-2 rounded-md border border-line bg-canvas/60 p-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                     <div className="min-w-0 sm:flex-1">
                       <div className="truncate text-sm font-medium text-ink" title={sub.name}>{sub.name}</div>
-                      <div className="text-xs text-ink-3">{sub.credits} credits</div>
+                      <div className="text-xs text-ink-3">{sub.credits} credits
+                        {movement != null && <> · {selectedGrade} → {adjacent.grade} gives {formatDelta(movement)} SGPA</>}
+                      </div>
                     </div>
                     <div role="group" aria-label={`Grade for ${sub.name}`} className="flex flex-wrap gap-1">
                       {scheme.map((g) => {
@@ -814,7 +829,7 @@ export default function SubjectsTab({
                             aria-pressed={active}
                             title={`${g.grade} = ${g.gp} points${active ? ' (tap again to clear)' : ''}`}
                             onClick={() => setManualGrades((prev) => ({ ...prev, [sub.id]: active ? '' : g.grade }))}
-                            className={`num min-w-[2rem] rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${active
+                            className={`num min-h-11 min-w-11 sm:min-h-0 sm:min-w-[2rem] rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${active
                               ? `border-transparent text-canvas ${g.bg || 'bg-accent'}`
                               : 'border-line-strong bg-surface text-ink-2 hover:bg-raised hover:text-ink'}`}
                           >
@@ -834,8 +849,12 @@ export default function SubjectsTab({
               Reset grades
             </button>
           </div>
-          <SavedExamPlans key={JSON.stringify(subjects.map(s => [s.id, s.name]))}
+          </>}
+          <details className="disclosure border-t border-line pt-4">
+            <summary>Save or compare two snapshots <Chevron /></summary>
+            <SavedExamPlans key={JSON.stringify(subjects.map(s => [s.id, s.name]))}
             rows={planRows} sgpa={hypotheticalSgpa} credits={planCredits} />
+          </details>
       </section>}
 
       {/* Custom template builder */}

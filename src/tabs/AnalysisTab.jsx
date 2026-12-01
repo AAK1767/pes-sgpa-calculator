@@ -208,7 +208,7 @@ export default function AnalysisTab({
       <section className="panel panel-pad">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-base font-semibold text-ink">Your target</h2>
+            <h2 className="text-base font-semibold text-ink">SGPA target</h2>
             <p className="text-sm text-ink-2">Set the SGPA you are aiming for.</p>
           </div>
           <label className="flex items-center gap-3 rounded-md border border-line-strong bg-surface px-3 py-2">
@@ -257,7 +257,7 @@ export default function AnalysisTab({
       {/* Per-subject targets */}
       <section className="panel panel-pad">
         <div className="mb-3">
-          <h2 className="text-base font-semibold text-ink">What you need in each ESA</h2>
+          <h2 className="text-base font-semibold text-ink">ESA requirements by subject</h2>
           <p className="text-sm text-ink-2">Marks needed in the ESA, based on how you are doing in the internals.</p>
         </div>
 

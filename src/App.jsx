@@ -1734,6 +1734,7 @@ export default function PES_Universal_Calculator() {
         {/* ==================== SUBJECTS TAB ==================== */}
         {activeTab === 'subjects' && (
           <SubjectsTab
+            setTargetSgpa={setTargetSgpa}
             view={subjectView}
             setView={setSubjectView}
             subjects={subjects}
@@ -1905,7 +1906,7 @@ export default function PES_Universal_Calculator() {
 
         {/* Footer */}
         <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-ink-3">
-          <p>PES SGPA Calculator v6.4 · Made by AAK · © 2026</p>
+          <p>PES SGPA Calculator v1.0.0 · Made by AAK · © 2026</p>
           <button
             type="button"
             onClick={() => setShowToffeeModal(true)}

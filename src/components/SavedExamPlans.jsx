@@ -36,7 +36,7 @@ export default function SavedExamPlans({ rows, sgpa, credits }) {
     return row.grade !== other?.grade || row.requirement !== other?.requirement || row.credits !== other?.credits;
   }) : [];
 
-  return <section className="space-y-4 border-t border-line pt-5" aria-label="Saved exam plans">
+  return <section className="space-y-4 pt-4" aria-label="Saved exam plans">
     <h3 className="text-lg font-semibold">Saved plans</h3>
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (next >= 0 && credits) save(next); }}>
       <label className="min-w-0 flex-1"><span className="label">Plan name</span>

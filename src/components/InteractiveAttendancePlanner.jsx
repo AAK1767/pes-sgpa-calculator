@@ -47,6 +47,13 @@ function statusTone(pct) {
   return 'text-bad border-bad/30 bg-bad/10';
 }
 
+function PlannedAttendance({ row }) {
+  if (!row.plannedSkips) return null;
+  return <p className="mt-1 text-xs font-normal text-ink-3">
+    {row.plannedSkips} planned {row.plannedSkips === 1 ? 'skip' : 'skips'} · {row.plannedPct.toFixed(1)}% projected
+  </p>;
+}
+
 function SkipCell({ safe, must }) {
   return safe > 0
     ? <span className="num font-medium text-good">can miss {safe}</span>
@@ -398,7 +405,7 @@ export default function InteractiveAttendancePlanner({
       <section className="panel panel-pad space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div>
-            <h2 className="text-base font-semibold text-ink">All subjects at a glance</h2>
+            <h2 className="text-base font-semibold text-ink">Attendance overview</h2>
             <p className="mt-0.5 text-sm text-ink-2">
               Set your attendance target, then choose the classes you plan to miss.
             </p>
@@ -507,6 +514,155 @@ export default function InteractiveAttendancePlanner({
           </div>
         </div>
       )}
+
+      {/* Subject table */}
+      <details className="disclosure panel" open>
+        <summary className="p-4">
+          <span className="text-left">
+            <span className="block text-sm font-semibold text-ink">Subject attendance</span>
+            <span className="block text-xs font-normal text-ink-3">{tableRows.length} subjects</span>
+          </span>
+          <ChevronDown className="chev" />
+        </summary>
+
+        <div className="space-y-3 border-t border-line p-4">
+          <p className="text-xs text-ink-3">
+            Press <Send className="inline h-3 w-3" /> on a subject to copy its numbers into the calculators further down the page.
+          </p>
+
+          {tableRows.length === 0 ? (
+            <div className="py-8 text-center text-sm text-ink-3">
+              No subjects found. Sign in to PESU Academy or add subjects on the Subjects page.
+            </div>
+          ) : (
+            <>
+              {/* Phones: one card per subject */}
+              <div className="space-y-2 md:hidden">
+                {tableRows.map((row) => (
+                  <article key={row.key} className="rounded-lg border border-line p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words text-sm font-semibold text-ink">{row.name}</h3>
+                        {row.code && <p className="text-xs text-ink-3">{row.code}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => sendRow(row)}
+                        className="btn btn-secondary btn-sm !px-2"
+                        title="Copy to the calculators below"
+                        aria-label={`Copy ${row.name} to the calculators below`}
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      <div>
+                        <span className="block text-xs text-ink-3">Now</span>
+                        <span className="num mt-0.5 block text-lg font-semibold text-ink">{row.currentPct.toFixed(1)}%</span>
+                        <span className="num text-xs text-ink-3">{row.attended}/{row.total}</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-ink-3">Skip all</span>
+                        <span className="num mt-0.5 block text-lg font-semibold text-warn">{row.skipAllFinalPct.toFixed(1)}%</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-ink-3">Attend all</span>
+                        <span className={`num mt-0.5 inline-block rounded border px-1.5 text-base font-semibold ${statusTone(row.projectedPct)}`}>
+                          {row.projectedPct.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <PlannedAttendance row={row} />
+                    <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
+                      <label className="flex items-center gap-2 text-xs text-ink-3">
+                        Classes left
+                        <input
+                          type="number"
+                          min="0"
+                          inputMode="numeric"
+                          value={classesLeftFor(row)}
+                          onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
+                          className="input num w-16 px-1 py-1 text-center font-semibold"
+                        />
+                      </label>
+                      <div className="text-right text-xs">
+                        <div><span className="text-ink-3">75%: </span><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></div>
+                        <div className="mt-0.5"><span className="text-ink-3">{targetBuffer}%: </span><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop: table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="table-clean">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th className="text-center">Now</th>
+                      <th className="text-center">Classes left</th>
+                      <th className="text-center">If you skip all</th>
+                      <th className="text-center">If you attend all</th>
+                      <th className="text-center">For 75%</th>
+                      <th className="text-center">For {targetBuffer}%</th>
+                      <th className="text-right"><span className="sr-only">Copy</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableRows.map((row) => (
+                      <tr key={row.key}>
+                        <td className="min-w-[140px]">
+                          <div className="font-medium">{row.name}</div>
+                          {row.code && <div className="text-xs text-ink-3">{row.code}</div>}
+                          <PlannedAttendance row={row} />
+                        </td>
+                        <td className="text-center">
+                          <div className="num font-medium">{row.attended}/{row.total}</div>
+                          <div className="num text-xs text-ink-3">{row.currentPct.toFixed(1)}%</div>
+                        </td>
+                        <td className="text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            inputMode="numeric"
+                            aria-label={`Classes left for ${row.name}`}
+                            value={classesLeftFor(row)}
+                            onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
+                            className="input num mx-auto w-16 px-1 py-1 text-center font-semibold"
+                            title="Edit the estimated classes left"
+                          />
+                        </td>
+                        <td className="num text-center font-medium text-warn">{row.skipAllFinalPct.toFixed(1)}%</td>
+                        <td className="text-center">
+                          <span className={`num whitespace-nowrap rounded border px-2 py-0.5 font-medium ${statusTone(row.projectedPct)}`}>
+                            {row.projectedPct.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></td>
+                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => sendRow(row)}
+                            className="btn btn-secondary btn-sm !px-2"
+                            title="Copy to the calculators below"
+                            aria-label={`Copy ${row.name} to the calculators below`}
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </details>
 
       {/* Calendar */}
       <details className="disclosure panel" open>
@@ -642,7 +798,7 @@ export default function InteractiveAttendancePlanner({
                       onChange={e => changeClass(entry.id, e.target.checked ? 'skip' : 'attend')} />
                     <span><strong className="block text-sm">{entry.name || entry.code}</strong>
                       <small className="text-ink-3">{entry.extra ? 'Extra class' : entry.start || 'Period ' + entry.slot} · {inactive ? 'Off schedule' : entry.state === 'skip' ? 'Planned skip' : 'Attending'}</small>
-                      {row && <small className="block text-accent">With your plan {row.plannedPct.toFixed(1)}% · {row.safeMissesBuffer} more skips at {targetBuffer}%</small>}
+                      {row?.plannedSkips > 0 && <small className="block text-xs text-ink-3">With your plan {row.plannedPct.toFixed(1)}% · {row.safeMissesBuffer} more skips at {targetBuffer}%</small>}
                     </span>
                   </label>
                   <details className="text-sm">
@@ -678,158 +834,6 @@ export default function InteractiveAttendancePlanner({
             : 'A timetable and a teaching window are needed to plan individual classes. Check the teaching end date or refresh your PESU data.'}</p>
         </div>
       </details>
-
-      {/* Subject table */}
-      <details className="disclosure panel" open>
-        <summary className="p-4">
-          <span className="text-left">
-            <span className="block text-sm font-semibold text-ink">Subject attendance</span>
-            <span className="block text-xs font-normal text-ink-3">{tableRows.length} subjects</span>
-          </span>
-          <ChevronDown className="chev" />
-        </summary>
-
-        <div className="space-y-3 border-t border-line p-4">
-          <p className="text-xs text-ink-3">
-            Press <Send className="inline h-3 w-3" /> on a subject to copy its numbers into the calculators further down the page.
-          </p>
-
-          {tableRows.length === 0 ? (
-            <div className="py-8 text-center text-sm text-ink-3">
-              No subjects found. Sign in to PESU Academy or add subjects on the Subjects page.
-            </div>
-          ) : (
-            <>
-              {/* Phones: one card per subject */}
-              <div className="space-y-2 md:hidden">
-                {tableRows.map((row) => (
-                  <article key={row.key} className="rounded-lg border border-line p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-ink">{row.name}</h3>
-                        {row.code && <p className="text-xs text-ink-3">{row.code}</p>}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => sendRow(row)}
-                        className="btn btn-secondary btn-sm !px-2"
-                        title="Copy to the calculators below"
-                        aria-label={`Copy ${row.name} to the calculators below`}
-                      >
-                        <Send className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-3 gap-2">
-                      <div>
-                        <span className="block text-xs text-ink-3">Now</span>
-                        <span className="num mt-0.5 block text-lg font-semibold text-ink">{row.currentPct.toFixed(1)}%</span>
-                        <span className="num text-xs text-ink-3">{row.attended}/{row.total}</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-ink-3">Skip all</span>
-                        <span className="num mt-0.5 block text-lg font-semibold text-warn">{row.skipAllFinalPct.toFixed(1)}%</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-ink-3">Attend all</span>
-                        <span className={`num mt-0.5 inline-block rounded border px-1.5 text-base font-semibold ${statusTone(row.projectedPct)}`}>
-                          {row.projectedPct.toFixed(1)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="mt-3 text-sm text-ink-2">With your plan <strong className="num text-accent">{row.plannedPct.toFixed(1)}%</strong> · {row.plannedSkips} planned skips</p>
-                    <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
-                      <label className="flex items-center gap-2 text-xs text-ink-3">
-                        Classes left
-                        <input
-                          type="number"
-                          min="0"
-                          inputMode="numeric"
-                          value={classesLeftFor(row)}
-                          onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
-                          className="input num w-16 px-1 py-1 text-center font-semibold"
-                        />
-                      </label>
-                      <div className="text-right text-xs">
-                        <div><span className="text-ink-3">75%: </span><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></div>
-                        <div className="mt-0.5"><span className="text-ink-3">{targetBuffer}%: </span><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              {/* Desktop: table */}
-              <div className="hidden overflow-x-auto md:block">
-                <table className="table-clean">
-                  <thead>
-                    <tr>
-                      <th>Subject</th>
-                      <th className="text-center">Now</th>
-                      <th className="text-center">Classes left</th>
-                      <th className="text-center">With your plan</th>
-                      <th className="text-center">If you skip all</th>
-                      <th className="text-center">If you attend all</th>
-                      <th className="text-center">For 75%</th>
-                      <th className="text-center">For {targetBuffer}%</th>
-                      <th className="text-right"><span className="sr-only">Copy</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tableRows.map((row) => (
-                      <tr key={row.key}>
-                        <td className="min-w-[140px]">
-                          <div className="font-medium">{row.name}</div>
-                          {row.code && <div className="text-xs text-ink-3">{row.code}</div>}
-                        </td>
-                        <td className="text-center">
-                          <div className="num font-medium">{row.attended}/{row.total}</div>
-                          <div className="num text-xs text-ink-3">{row.currentPct.toFixed(1)}%</div>
-                        </td>
-                        <td className="text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            inputMode="numeric"
-                            aria-label={`Classes left for ${row.name}`}
-                            value={classesLeftFor(row)}
-                            onChange={(e) => updateSubjectOverride(row.key, 'classesLeft', e.target.value)}
-                            className="input num mx-auto w-16 px-1 py-1 text-center font-semibold"
-                            title="Edit the estimated classes left"
-                          />
-                        </td>
-                        <td className="text-center"><strong className="num text-accent">{row.plannedPct.toFixed(1)}%</strong><small className="block text-ink-3">{row.plannedSkips} planned skips</small></td>
-                        <td className="num text-center font-medium text-warn">{row.skipAllFinalPct.toFixed(1)}%</td>
-                        <td className="text-center">
-                          <span className={`num whitespace-nowrap rounded border px-2 py-0.5 font-medium ${statusTone(row.projectedPct)}`}>
-                            {row.projectedPct.toFixed(1)}%
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMisses75} must={row.mustAttend75} /></td>
-                        <td className="whitespace-nowrap text-center"><SkipCell safe={row.safeMissesBuffer} must={row.mustAttendBuffer} /></td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => sendRow(row)}
-                            className="btn btn-secondary btn-sm !px-2"
-                            title="Copy to the calculators below"
-                            aria-label={`Copy ${row.name} to the calculators below`}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
-      </details>
-
-
     </div>
   );
 }

@@ -7,7 +7,7 @@ import {
 export const NAV_ITEMS = [
   {
     id: 'subjects', label: 'Subjects', short: 'Subjects', icon: BookOpen,
-    title: 'Your semester',
+    title: 'Semester overview',
     blurb: 'Enter your marks for each subject to see your grade and SGPA.',
   },
   {
@@ -17,7 +17,7 @@ export const NAV_ITEMS = [
   },
   {
     id: 'reverse', label: 'SGPA goal', short: 'Goal', icon: Target,
-    title: 'Plan your SGPA',
+    title: 'SGPA goal',
     blurb: 'Pick the SGPA you want and see what to score in each ESA.',
   },
   {
@@ -27,7 +27,7 @@ export const NAV_ITEMS = [
   },
   {
     id: 'cgpa', label: 'CGPA', short: 'CGPA', icon: Calculator,
-    title: 'Semester history',
+    title: 'CGPA history',
     blurb: 'Combine your semester results into one CGPA.',
   },
   {
@@ -37,7 +37,7 @@ export const NAV_ITEMS = [
   },
   {
     id: 'guide', label: 'Guide', short: 'Guide', icon: HelpCircle,
-    title: 'Guide',
+    title: 'Calculator guide',
     blurb: 'How rounding, scaling and grade cutoffs are applied.',
   },
 ];
