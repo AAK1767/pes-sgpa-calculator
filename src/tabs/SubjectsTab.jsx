@@ -391,6 +391,12 @@ export default function SubjectsTab({
             ].filter((s) => s.show);
             const enteredCount = slots.filter((s) => isFilled(m[s.key])).length;
             const complete = enteredCount === slots.length;
+            const scoreCaption = (
+              <>
+                {enteredCount ? (complete ? 'out of 100' : 'out of 100 so far') : 'Awaiting marks'}
+                {showTotalWeight && <span className="block num">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</span>}
+              </>
+            );
             const gradeBadge = complete ? (
               <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`} aria-label={'Grade ' + gradeInfo.grade}>{gradeInfo.grade}</span>
             ) : null;
@@ -418,7 +424,7 @@ export default function SubjectsTab({
                         <div className="text-right">
                           <div className={`num text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>{enteredCount ? finalScore : '—'}</div>
                           <div className="mt-1 text-xs text-ink-3">
-                            {!enteredCount ? 'Awaiting marks' : !complete ? 'points so far' : showTotalWeight ? `actual ${rawScoreLabel}/${totalWeightLabel}` : 'out of 100'}
+                            {scoreCaption}
                           </div>
                         </div>
                         {gradeBadge}
@@ -455,7 +461,7 @@ export default function SubjectsTab({
                     <div className="text-right">
                       <div className={`num text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>{enteredCount ? finalScore : '—'}</div>
                       <div className="mt-1 text-xs text-ink-3">
-                        {!enteredCount ? 'Awaiting marks' : !complete ? 'points so far' : showTotalWeight ? `actual ${rawScoreLabel}/${totalWeightLabel}` : 'out of 100'}
+                        {scoreCaption}
                       </div>
                     </div>
                     {gradeBadge}
