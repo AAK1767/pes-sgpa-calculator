@@ -327,3 +327,17 @@
   .day-class details { max-width: 9rem; }
   .day-class summary { white-space: nowrap; }
 }
+
+@media (max-width: 767px) {
+  .isa-planner, .isa-planner tbody { display: block; }
+  .isa-planner tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: .5rem;
+    padding: .85rem 0;
+    border-bottom: 1px solid rgb(var(--line));
+  }
+  .isa-planner .isa-subject { grid-column: span 2; align-self: center; }
+  .isa-planner td { border: 0; padding: .15rem; }
+}

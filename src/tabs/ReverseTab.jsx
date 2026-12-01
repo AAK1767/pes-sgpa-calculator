@@ -1,3 +1,4 @@
+import GradeRequirementsTable from '../components/GradeRequirementsTable';
 import React from 'react';
 import {
   AlertTriangle, ChevronDown, Lock, Unlock, Dice5, Scale, Check, X,
@@ -287,72 +288,7 @@ export default function ReverseTab({
           <p className="text-sm text-ink-2">A quick reference for each subject.</p>
         </div>
 
-        <div className="space-y-4 overflow-x-auto">
-          <table className="table-clean">
-            <thead>
-              <tr>
-                <th>Subject</th>
-                {['E (40)', 'D (50)', 'C (60)', 'B (70)', 'A (80)', 'S (90)'].map((h) => (
-                  <th key={h} className="text-center">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {minimumPassingTable.map((sub) => (
-                <tr key={sub.id}>
-                  <td className="max-w-[170px] sm:max-w-none">
-                    <div className="truncate font-medium" title={sub.name}>{sub.name}</div>
-                    <div className="text-xs text-ink-3">{sub.credits} credits &middot; ESA out of {sub.esaMax}</div>
-                  </td>
-
-                  {['E', 'D', 'C', 'B', 'A', 'S'].map((grade) => {
-                    const req = sub.gradeRequirements.find((g) => g.grade === grade);
-                    const isa2MiniLine = req?.showIsa2Needed ? (
-                      req.isa2Needed === null ? (
-                        <div className="text-xs leading-none text-bad">ISA 2: not possible</div>
-                      ) : (
-                        <div className="num text-xs leading-none text-ink-3">ISA 2: {req.isa2Needed}/{req.isa2Max}</div>
-                      )
-                    ) : null;
-                    return (
-                      <td key={grade} className="text-center">
-                        {!req?.possible ? (
-                          <div className="space-y-1">
-                            <X className="mx-auto h-4 w-4 text-bad" aria-label="Not possible" />
-                            {isa2MiniLine}
-                          </div>
-                        ) : req.alreadyAchieved ? (
-                          <div className="space-y-1">
-                            <Check className="mx-auto h-4 w-4 text-good" aria-label="Already achieved" />
-                            {isa2MiniLine}
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <span className={`num font-semibold ${req.requiresRounding || req.hard ? 'text-warn' : 'text-ink'}`}>
-                              {req.requiredEsa}
-                              {req.requiresRounding && '*'}
-                            </span>
-                            {req.minimumEsa !== null && req.minimumEsa < req.requiredEsa && (
-                              <div className="num text-xs text-ink-3">({req.minimumEsa})</div>
-                            )}
-                            {isa2MiniLine}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-ink-3">
-            <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-good" /> Already achieved</span>
-            <span className="flex items-center gap-1"><X className="h-3.5 w-3.5 text-bad" /> Not possible</span>
-            <span><span className="font-medium text-warn">Amber</span> = above 75, or needs rounding luck (*)</span>
-            <span><span className="num">(xx)</span> best case with rounding</span>
-          </div>
-        </div>
+        <GradeRequirementsTable rows={minimumPassingTable} className="" />
       </section>
     </div>
   );
