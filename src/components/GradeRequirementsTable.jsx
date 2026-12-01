@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GRADE_TABLE_KEY } from '../utils/backup';
+import { shortCieName } from '../utils/resultsImport';
 
 function MissingMarks({ subject, entry, isa2, onOpenMark }) {
   if (isa2 && (subject.hasIsa2 === false || subject.isa2Entered)) return null;
@@ -74,6 +75,7 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
     }
   };
   const visibleGrades = isa2 ? grades.slice(0, 2) : grades;
+  const showMobileMatrix = selected === 'all' && !isa2;
   const columnClass = grade => selected === 'all' || selected === grade ? 'text-center' : 'hidden text-center md:table-cell';
   return (
     <div className={'space-y-3 ' + className}>
@@ -91,12 +93,12 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
         </select>
       </label>
       <div className="overflow-x-auto">
-      <table className={selected === 'all' && !isa2 ? 'table-clean min-w-[42rem] md:min-w-0' : 'table-clean'}>
+      <table className={showMobileMatrix ? 'table-clean max-md:w-[160%] max-md:table-fixed' : 'table-clean'}>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 bg-surface md:static">Subject</th>
+            <th scope="col" className={`sticky left-0 bg-surface md:static ${showMobileMatrix ? 'max-md:w-1/4' : ''}`}>Subject</th>
             {visibleGrades.map(([grade, cutoff]) => (
-              <th key={grade} scope="col" className={columnClass(grade) + ' !text-center'}>
+              <th key={grade} scope="col" className={`${columnClass(grade)} !text-center ${showMobileMatrix ? 'max-md:!px-1' : ''}`}>
                 {selected !== 'all' && <span className="md:hidden">{exam} needed</span>}
                 <span className={selected === 'all' ? '' : 'hidden md:inline'}>{grade} ({cutoff})</span>
               </th>
@@ -104,42 +106,51 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
           </tr>
         </thead>
         <tbody>
-          {rows.map((sub) => (
-            <tr key={sub.id}>
-              <td className="sticky left-0 max-w-[40vw] bg-surface md:static md:max-w-none">
-                <div className="break-words font-medium" title={sub.name}>{sub.name}</div>
-                <div className="text-xs text-ink-3">{sub.credits} credits &middot; {isa2 && sub.hasIsa2 === false ? 'No ISA 2' : exam + ' out of ' + (isa2 ? sub.isa2Max : sub.esaMax)}</div>
-                <MissingMarks subject={sub} entry={marks[sub.id]} isa2={isa2} onOpenMark={onOpenMark} />
-              </td>
+          {rows.map((sub) => {
+            const shortName = shortCieName(sub.name);
+            return (
+              <tr key={sub.id}>
+                <td className="sticky left-0 max-w-[40vw] bg-surface md:static md:max-w-none">
+                  <div className="break-words font-medium" title={sub.name}>
+                    <span className={shortName ? 'max-md:sr-only' : undefined}>{sub.name}</span>
+                    {shortName && <span aria-hidden="true" className="md:hidden">{shortName}</span>}
+                  </div>
+                  <div className="text-xs text-ink-3">{sub.credits} credits &middot; {isa2 && sub.hasIsa2 === false ? 'No ISA 2' : exam + ' out of ' + (isa2 ? sub.isa2Max : sub.esaMax)}</div>
+                  <MissingMarks subject={sub} entry={marks[sub.id]} isa2={isa2} onOpenMark={onOpenMark} />
+                </td>
 
-              {visibleGrades.map(([grade]) => {
-                const req = sub.gradeRequirements.find((g) => g.grade === grade);
-                return (
-                  <td key={grade} className={columnClass(grade)}>
-                    <div className="space-y-1">
-                      {!req ? <span className="text-xs text-ink-3">Grade unavailable</span>
-                        : isa2 ? (
-                          <span className="num text-sm">
-                            {sub.hasIsa2 === false ? 'N/A' : sub.isa2Entered ? 'Entered' : req.isa2Needed ?? <Unreachable />}
-                          </span>
-                        )
-                        : !req.possible ? <Unreachable />
-                        : req.alreadyAchieved ? <span className="text-sm text-good">0</span>
-                        : <>
-                        <span className={`num font-semibold ${req.requiresRounding || req.hard ? 'text-warn' : 'text-ink'}`}>
-                          {req.requiredEsa}
-                          {req.requiresRounding && '*'}
+                {visibleGrades.map(([grade]) => {
+                  const req = sub.gradeRequirements.find((g) => g.grade === grade);
+                  return (
+                    <td key={grade} className={`${columnClass(grade)} ${showMobileMatrix ? 'max-md:!px-1' : ''}`}>
+                      <div className="space-y-1">
+                        {!req ? <span className="text-xs text-ink-3">
+                          <span className="hidden md:inline">Grade unavailable</span>
+                          <span className="md:hidden" aria-label="Grade unavailable">N/A</span>
                         </span>
-                        {req.minimumEsa !== null && req.minimumEsa < req.requiredEsa && (
-                          <div className="num text-xs text-ink-3">({req.minimumEsa})</div>
-                        )}
-                        </>}
-                    </div>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                          : isa2 ? (
+                            <span className="num text-sm">
+                              {sub.hasIsa2 === false ? 'N/A' : sub.isa2Entered ? 'Entered' : req.isa2Needed ?? <Unreachable />}
+                            </span>
+                          )
+                          : !req.possible ? <Unreachable />
+                          : req.alreadyAchieved ? <span className="text-sm text-good">0</span>
+                          : <>
+                          <span className={`num font-semibold ${req.requiresRounding || req.hard ? 'text-warn' : 'text-ink'}`}>
+                            {req.requiredEsa}
+                            {req.requiresRounding && '*'}
+                          </span>
+                          {req.minimumEsa !== null && req.minimumEsa < req.requiredEsa && (
+                            <div className="num text-xs text-ink-3">({req.minimumEsa})</div>
+                          )}
+                          </>}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       </div>

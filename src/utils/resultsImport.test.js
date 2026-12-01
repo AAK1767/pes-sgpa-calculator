@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   normalizeName,
+  shortCieName,
   nameVariants,
   nameSimilarity,
   extractMarkFields,
@@ -43,6 +44,12 @@ const finalEee = {
   ],
   esaGrade: "B",
 };
+
+it("abbreviates both CIE parts, including Roman numeral portal titles", () => {
+  expect(shortCieName("CIE Essentials of Innovation & Entrepreneurship - I")).toBe("CIE L1");
+  expect(shortCieName("CIE Essentials of Innovation & Entrepreneurship - Part 2")).toBe("CIE L2");
+  expect(shortCieName("Innovation Management - II")).toBeNull();
+});
 
 describe("normalizeName", () => {
   it("lowercases, drops punctuation/parens, keeps slashes", () => {

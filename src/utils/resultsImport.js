@@ -59,16 +59,15 @@ export function nameVariants(raw) {
   return [...variants].filter(Boolean);
 }
 
-// PESU's portal spells the CIE subjects out, while presets abbreviate them as
-// "CIE L1"/"CIE L2". Canonicalise only this known naming difference so it
-// participates in preset detection and subject matching without changing the
-// names shown to the user.
+// PESU uses both numbered parts and Roman numerals in the full CIE title.
+export function shortCieName(raw) {
+  const part = normalizeName(raw).match(/^cie\b.*\bentrepreneurship\s+(?:(?:part|level)\s+)?(1|2|i|ii)$/)?.[1];
+  if (!part) return null;
+  return part === '1' || part === 'i' ? 'CIE L1' : 'CIE L2';
+}
+
 function matchingName(raw) {
-  const name = normalizeName(raw);
-  const entrepreneurshipPart = name.match(
-    /^cie\b.*\bentrepreneurship\b.*\b(?:part|level)\s*([12])\b/
-  );
-  return entrepreneurshipPart ? `cie l${entrepreneurshipPart[1]}` : name;
+  return normalizeName(shortCieName(raw) || raw);
 }
 
 // Meaningful token set for a single variant string.
