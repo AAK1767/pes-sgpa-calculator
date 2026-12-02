@@ -86,7 +86,7 @@ function PasswordField({ id, value, onChange, disabled, show, onToggle, placehol
 }
 
 export default function PesuAcademyTab({
-  loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
+  shouldAutoSync, loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
   pesuProfile: profile, setPesuProfile, portalData, setPortalData, lastSynced, setLastSynced,
   pesuSync,
 }) {
@@ -112,6 +112,8 @@ export default function PesuAcademyTab({
   }, [resetPortalSync, setLastSynced, setPesuProfile, setPortalData]);
 
   useEffect(() => {
+    if (!shouldAutoSync) return;
+
     function refreshSavedSession() {
       if (readFreshPESUStorage('pesu_profile')) refreshPortal();
     }
@@ -120,23 +122,28 @@ export default function PesuAcademyTab({
       if (event.persisted) refreshSavedSession();
     }
 
+    // Let React's development effect check finish before starting a request.
+    const startup = setTimeout(refreshSavedSession, 0);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      clearTimeout(startup);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [refreshPortal, shouldAutoSync]);
+
+  useEffect(() => {
     function onStorage(event) {
       if (event.key === PESU_USERNAME_KEY && event.oldValue && event.newValue !== event.oldValue) {
         resetPESUView();
       }
     }
 
-    // Defer startup until the component is mounted, including React's development effect check.
-    const startup = setTimeout(refreshSavedSession, 0);
-    window.addEventListener('pageshow', onPageShow);
     window.addEventListener('storage', onStorage);
     return () => {
-      clearTimeout(startup);
-      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('storage', onStorage);
       cancelPortalSync();
     };
-  }, [cancelPortalSync, refreshPortal, resetPESUView]);
+  }, [cancelPortalSync, resetPESUView]);
 
   const mapping = useMemo(() => (profile ? mapProfileToPreset(profile) : null), [profile]);
 
@@ -300,7 +307,7 @@ export default function PesuAcademyTab({
             )}
             <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-3">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>The app remembers your encrypted PESU session for up to 30 days and syncs when you open or reload the site. PESU may ask you to sign in sooner. You can sign out anytime, and the app never stores your password.</span>
+              <span>The app remembers your encrypted PESU session for up to 30 days and syncs when you open Attendance or PESU Academy. PESU may ask you to sign in sooner. You can sign out anytime, and the app never stores your password.</span>
             </p>
           </form>
         </section>

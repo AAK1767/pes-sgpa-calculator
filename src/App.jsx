@@ -1716,7 +1716,6 @@ export default function PES_Universal_Calculator() {
         would wipe this tab's in-memory login/profile/portal state each time. Keeping the
         PESU tab here — always mounted, merely CSS-hidden when inactive — preserves the
         fetched data, per-subject edits, and the selected sub-tab across tab switches.
-        It also lets the component sync the PESU session on startup from any app tab.
       */}
       <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${activeTab === 'pesu' ? '' : 'hidden'}`}>
         {activeTab === 'pesu' && (
@@ -1726,6 +1725,7 @@ export default function PES_Universal_Calculator() {
           </div>
         )}
         <PesuAcademyTab
+          shouldAutoSync={activeTab === 'attendance' || activeTab === 'pesu'}
           themeClasses={themeClasses}
           loadPreset={loadPreset}
           setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}

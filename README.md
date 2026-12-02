@@ -67,7 +67,7 @@
 
 ### 🎓 PESU Academy Portal Integration
 - **Direct Portal Sync** - Log in with your PESU Academy credentials to fetch live profile, timetable, attendance, and academic events
-- **Automatic Refresh** - The calculator syncs when you open or reload it. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
+- **Automatic Refresh** - The calculator syncs when you open Attendance or PESU Academy, including on reload. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
 - **Seating Info** - View exam dates, times, blocks, and terminals from the PESU web portal. Current and upcoming exams stay above completed exams.
 - **One-Click Results Import** - Automatically detect semester presets, map subjects, and load ISA/ESA scores into the calculator
 - **Interactive Attendance Planner** - Use the live timetable and calendar data to model bunked days, safe margins, and class recovery across the semester
