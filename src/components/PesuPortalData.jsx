@@ -849,7 +849,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
   // success
   return (
     <div className="panel panel-pad">
-      <div className="-mt-1 mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+      <div className="-mt-1 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
         {TABS.map((tab) => {
           const Icon = tab.Icon;
           return (
@@ -859,7 +859,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
               role="tab"
               aria-selected={view === tab.key}
               onClick={() => setView(tab.key)}
-              className={`-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${view === tab.key
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-offset-[-2px] ${view === tab.key
                 ? 'border-accent text-ink'
                 : 'border-transparent text-ink-3 hover:text-ink'}`}
             >
