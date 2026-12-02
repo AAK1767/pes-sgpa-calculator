@@ -802,10 +802,10 @@ export function CalendarView({ calendar }) {
 /* -------------------------------- Container ------------------------------- */
 const TABS = [
   { key: 'results', label: 'Results', Icon: Award },
-  { key: 'attendance', label: 'Attendance', Icon: ClipboardList },
-  { key: 'timetable', label: 'Timetable', Icon: CalendarDays },
+  { key: 'attendance', label: 'Attendance', shortLabel: 'Attend', Icon: ClipboardList },
+  { key: 'timetable', label: 'Timetable', shortLabel: 'TT', Icon: CalendarDays },
+  { key: 'seating', label: 'Seating Info', shortLabel: 'Seating', Icon: Armchair },
   { key: 'calendar', label: 'Calendar', Icon: CalendarRange },
-  { key: 'seating', label: 'Seating Info', Icon: Armchair },
 ];
 
 export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, onSendToPlanner, subjects, marks, onImportResults, onSignInFor }) {
@@ -857,13 +857,20 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
               key={tab.key}
               type="button"
               role="tab"
+              aria-label={tab.label}
               aria-selected={view === tab.key}
               onClick={() => setView(tab.key)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-offset-[-2px] ${view === tab.key
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 ${view === tab.key
                 ? 'border-accent text-ink'
                 : 'border-transparent text-ink-3 hover:text-ink'}`}
             >
-              <Icon className="h-4 w-4" /> {tab.label}
+              <Icon className="h-4 w-4" />
+              {tab.shortLabel ? (
+                <>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </>
+              ) : tab.label}
             </button>
           );
         })}
