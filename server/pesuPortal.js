@@ -14,6 +14,7 @@
 // against captured fixtures (see test/pesuPortal.parsers.test.mjs).
 
 export const BASE = 'https://www.pesuacademy.com/Academy';
+const PORTAL_ORIGIN = new URL(BASE).origin;
 
 const COMMON_HEADERS = {
   'User-Agent':
@@ -105,7 +106,11 @@ async function fetchFollow(fetchImpl, url, init, jar, step, maxHops = 10) {
       const loc = res.headers.get('location');
       chain.push({ status: res.status, location: loc || '' });
       if (!loc) return { res, chain };
-      current = new URL(loc, current).toString();
+      const destination = new URL(loc, current);
+      if (destination.origin !== PORTAL_ORIGIN) {
+        throw new Error('PESU Academy returned an unexpected redirect.');
+      }
+      current = destination.toString();
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
         method = 'GET';
         body = undefined;
@@ -147,9 +152,41 @@ export function extractCsrf(html) {
 /** Heuristic: does this HTML look like a logged-in portal page (vs the login screen)? */
 function looksLoggedIn(html) {
   if (!html) return false;
-  const hasLoginForm = /j_spring_security_check|j_username|j_password/i.test(html);
   const hasPortal = /studentProfilePESU|logout|Logout|menu-id|dashboard/i.test(html);
-  return hasPortal && !hasLoginForm;
+  return hasPortal && !looksLikeLogin(html);
+}
+
+function looksLikeLogin(html) {
+  return /j_spring_security_check|j_username|j_password/i.test(html);
+}
+
+export class PortalSessionExpired extends Error {}
+
+export async function resumePortalSession(jar, fetchImpl = fetch) {
+  const { res, tooManyRedirects } = await fetchFollow(
+    fetchImpl,
+    `${BASE}/s/studentProfilePESU`,
+    { headers: COMMON_HEADERS },
+    jar,
+    'Resume PESU session',
+  );
+  if (tooManyRedirects || res?.status === 401 || res?.status === 403) {
+    throw new PortalSessionExpired();
+  }
+  if (!res?.ok) throw new Error('PESU Academy could not verify the session.');
+  const html = await res.text();
+  if (looksLikeLogin(html)) throw new PortalSessionExpired();
+  const csrf = extractCsrf(html);
+  if (!looksLoggedIn(html) || !csrf) throw new Error('PESU Academy returned an unexpected profile page.');
+  return { jar, csrf };
+}
+
+async function readAcademicResponse(res) {
+  if (!res || res.status === 401) throw new PortalSessionExpired();
+  const html = await res.text();
+  if (looksLikeLogin(html)) throw new PortalSessionExpired();
+  if (!res.ok) throw new Error(`PESU Academy returned HTTP ${res.status}.`);
+  return html;
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +291,7 @@ async function controller(session, { method = 'POST', query = '', body = null },
   }
   init.headers = headers;
   const { res } = await fetchFollow(fetchImpl, url, init, session.jar, `${method} studentProfilePESUAdmin`);
-  return res ? res.text() : '';
+  return readAcademicResponse(res);
 }
 
 /** GET a simple portal AJAX endpoint (semester dropdowns). */
@@ -273,7 +310,7 @@ async function getJson(session, path, fetchImpl = fetch) {
     session.jar,
     `GET ${path}`,
   );
-  return res ? res.text() : '';
+  return readAcademicResponse(res);
 }
 
 // ---------------------------------------------------------------------------
@@ -290,6 +327,13 @@ export function fetchTimetable(session, fetchImpl = fetch) {
     },
     fetchImpl,
   );
+}
+
+function fetchSeatingInfo(session, fetchImpl) {
+  return controller(session, {
+    method: 'GET',
+    query: 'menuId=655&url=studentProfilePESUAdmin&controllerMode=6404&actionType=5&id=0&selectedData=0',
+  }, fetchImpl);
 }
 
 export function fetchAttendanceSemesters(session, fetchImpl = fetch) {
@@ -347,7 +391,7 @@ export function fetchCalendarEvents(session, fetchImpl = fetch) {
 // ---------------------------------------------------------------------------
 
 const stripTags = (s) => (s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
-const clean = (s) => stripTags(s).replace(/\s+/g, ' ').trim();
+export const clean = (s) => stripTags(s).replace(/\s+/g, ' ').trim();
 
 // Date helpers for the Calendar of Events. The portal sends dates like
 // "Aug 3, 2026, 12:00:00 AM"; we normalise to ISO "YYYY-MM-DD". Parsing the
@@ -513,6 +557,62 @@ export function parseAttendance(html) {
   return out;
 }
 
+const SEATING_COLUMNS = {
+  assessment: 'assessment name',
+  courseCode: 'course code',
+  date: 'date',
+  time: 'time',
+  terminal: 'terminal',
+  block: 'block',
+};
+
+function seatingMinutes(time) {
+  const [, hourText, minuteText, period] = time.match(/^(\d{1,2})[:-](\d{2})\s*([AP]M)?$/i) || [];
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!hourText || minute > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) return null;
+  return (period ? hour % 12 + (period.toUpperCase() === 'PM' ? 12 : 0) : hour) * 60 + minute;
+}
+
+function seatingTimes(date, time) {
+  const [, dayText, monthText, yearText] = date.match(/^(\d{1,2})[-\s]+([A-Za-z]{3})[-\s]+(\d{4})$/) || [];
+  const month = monthText && MONTHS[monthText[0].toUpperCase() + monthText.slice(1).toLowerCase()];
+  const day = Number(dayText);
+  const midnightUtc = Date.UTC(Number(yearText), month, day);
+  if (new Date(midnightUtc).getUTCDate() !== day) return { startsAt: null, endsAt: null };
+
+  const range = time.match(/^(\d{1,2}[:-]\d{2}\s*(?:[AP]M)?)(?:\s*(?:[-–—]|to)\s*(\d{1,2}[:-]\d{2}\s*(?:[AP]M)?))?$/i);
+  const start = range && seatingMinutes(range[1].trim());
+  const end = range?.[2] ? seatingMinutes(range[2].trim()) : null;
+  const midnightIst = midnightUtc - 330 * 60000;
+  return {
+    startsAt: start == null ? null : midnightIst + start * 60000,
+    endsAt: end == null || start == null || end === start ? null : midnightIst + (end < start ? end + 1440 : end) * 60000,
+  };
+}
+
+export function parseSeatingInfo(html) {
+  // The surrounding portal fragment contains private notices. Read only the
+  // six published columns of the seating table.
+  const table = html?.match(/<table\b[^>]*\s+id\s*=\s*(["'])seatinginfo\1[^>]*>([\s\S]*?)<\/table>/i)?.[2];
+  if (table == null) return null;
+  const head = table.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i)?.[1] || '';
+  const labels = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map((cell) => clean(cell[1]).toLowerCase());
+  const columns = Object.entries(SEATING_COLUMNS).map(([key, label]) => [key, labels.indexOf(label)]);
+  if (columns.some(([, index]) => index < 0)) return null;
+
+  const body = table.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
+  const exams = [];
+  for (const row of body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => clean(cell[1]));
+    if (columns.some(([, index]) => index >= cells.length)) continue;
+    const exam = Object.fromEntries(columns.map(([key, index]) => [key, cells[index]]));
+    if (!exam.courseCode) continue;
+    exams.push({ ...exam, ...seatingTimes(exam.date, exam.time) });
+  }
+  return exams;
+}
+
 /**
  * Final (detailed) results for ONE semester.
  * Returns { semester, esaDescription, earnedCredits, sgpa, cgpa, subjects:[...] }
@@ -650,22 +750,24 @@ export function parseResultsProvisional(html) {
 // ---------------------------------------------------------------------------
 
 export function parseCalendarEvents(html) {
-  const result = { calendar: null, events: [] };
-  if (!html) return result;
-  const m = html.match(/JSON\.parse\(JSON\.stringify\((\[[\s\S]*?\])\)\)/);
-  if (!m) return result;
-  let arr;
+  const m = html?.match(/JSON\.parse\(JSON\.stringify\((\[[\s\S]*?\])\)\)/);
+  let arr = [];
   try {
-    arr = JSON.parse(m[1]);
+    if (m) arr = JSON.parse(m[1]);
   } catch {
-    return result;
+    return { calendar: null, events: [] };
   }
+  return normalizeCalendarEvents(arr);
+}
+
+export function normalizeCalendarEvents(arr, dateFrom = toIsoDate) {
+  const result = { calendar: null, events: [] };
   if (!Array.isArray(arr)) return result;
 
   for (const e of arr) {
     if (!e || !e.name) continue;
-    const start = toIsoDate(e.startDate);
-    const endExcl = toIsoDate(e.endDate);
+    const start = dateFrom(e.startDate);
+    const endExcl = dateFrom(e.endDate);
     // Roll the exclusive end back to an inclusive last-day. Guard against a
     // missing/degenerate end so single-day events fall back to `start`.
     const end = start && endExcl && endExcl > start ? addDaysIso(endExcl, -1) : (endExcl || start);
@@ -682,8 +784,8 @@ export function parseCalendarEvents(html) {
     if (!result.calendar && e.calendarOfEventName) {
       result.calendar = {
         name: clean(e.calendarOfEventName),
-        start: toIsoDate(e.coestartdate),
-        end: toIsoDate(e.coeenddate),
+        start: dateFrom(e.coestartdate),
+        end: dateFrom(e.coeenddate),
       };
     }
   }
@@ -697,40 +799,17 @@ export function parseCalendarEvents(html) {
 }
 
 // ---------------------------------------------------------------------------
-// Orchestrator: log in, then fetch + parse everything.
+// Fetch and parse academic data using a verified portal session.
 // ---------------------------------------------------------------------------
 
-export async function fetchAllPortalData({ username, password }, fetchImpl = fetch) {
-  let session;
-  try {
-    session = await login(username, password, fetchImpl);
-  } catch (e) {
-    // Transport-level failure (DNS / TLS / proxy / reset) before we even authenticated.
-    // netFetch has already enriched the message with the failing step + underlying code.
-    return {
-      ok: false,
-      error: e?.message || 'Could not reach the PESU Academy portal.',
-      _debug: {
-        networkError: true,
-        step: e?.step || null,
-        code: e?.code || e?.cause?.code || e?.cause?.errno || null,
-      },
-    };
-  }
-  if (!session.ok) {
-    return {
-      ok: false,
-      error: 'Could not sign in to the PESU Academy portal. Please check your credentials.',
-      _debug: session._debug,
-    };
-  }
-
-  const data = { ok: true, timetable: null, attendance: [], results: { final: [], provisional: [] }, calendar: null };
+export async function fetchPortalData(session, fetchImpl = fetch) {
+  const data = { ok: true, timetable: null, attendance: [], results: { final: [], provisional: [] }, calendar: null, seating: null };
 
   // Timetable (single request).
   try {
     data.timetable = parseTimetable(await fetchTimetable(session, fetchImpl));
   } catch (e) {
+    if (e instanceof PortalSessionExpired) throw e;
     data.timetable = { error: String(e?.message || e) };
   }
 
@@ -738,7 +817,16 @@ export async function fetchAllPortalData({ username, password }, fetchImpl = fet
   try {
     data.calendar = parseCalendarEvents(await fetchCalendarEvents(session, fetchImpl));
   } catch (e) {
+    if (e instanceof PortalSessionExpired) throw e;
     data.calendar = { error: String(e?.message || e) };
+  }
+
+  try {
+    const entries = parseSeatingInfo(await fetchSeatingInfo(session, fetchImpl));
+    data.seating = entries ? { entries } : { error: true };
+  } catch (e) {
+    if (e instanceof PortalSessionExpired) throw e;
+    data.seating = { error: true };
   }
 
   // Attendance — one table per available semester.
@@ -749,6 +837,7 @@ export async function fetchAllPortalData({ username, password }, fetchImpl = fet
       data.attendance.push({ semester: s.label, batchClassId: s.value, subjects: rows });
     }
   } catch (e) {
+    if (e instanceof PortalSessionExpired) throw e;
     data.attendance = { error: String(e?.message || e) };
   }
 
@@ -765,8 +854,12 @@ export async function fetchAllPortalData({ username, password }, fetchImpl = fet
       // UI doesn't show blank semester tabs.
       .filter((b) => b.subjects && b.subjects.length > 0);
   } catch (e) {
+    if (e instanceof PortalSessionExpired) throw e;
     data.results.error = String(e?.message || e);
   }
 
+  if ([data.timetable, data.calendar, data.attendance, data.results, data.seating].every((section) => section?.error)) {
+    throw new Error('PESU Academy could not load academic data.');
+  }
   return data;
 }

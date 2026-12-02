@@ -11,6 +11,7 @@ import GuideTab from './tabs/GuideTab';
 import PesuAcademyTab from './tabs/PesuAcademyTab';
 import { trackEvent, setUserProperties } from './utils/analytics';
 import { isRecord, makeBackup, readBackup, restoreBackup } from './utils/backup';
+import { clearPESUStorage, isPESUCacheFresh, readFreshPESUStorage } from './utils/pesuStorage';
 import { AppHeader, MobileNav } from './components/AppNav';
 import { ToffeeModal, FeedbackModal } from './components/SupportModals';
 import { NAV_ITEMS } from './constants/navigation';
@@ -37,6 +38,7 @@ import {
 import { getSmartSuggestions as getSmartSuggestionsPure } from './utils/smartSuggestions';
 
 import { useCustomTemplate } from './hooks/useCustomTemplate';
+import { usePesuPortalSync } from './hooks/usePesuPortalSync';
 import {
   parseNonNegativeInt,
   parseTargetPercent,
@@ -51,14 +53,6 @@ const CIE_L1_NAMES = new Set([
   'CIE - Level 1',
   'CIE Essentials of Innovation & Entrepreneurship - Part 1',
 ]);
-
-const PESU_DATA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
-
-function readFreshPESUStorage(key) {
-  const savedAt = Number(localStorage.getItem('pesu_saved_at'));
-  if (!savedAt || Date.now() - savedAt > PESU_DATA_TTL_MS) return null;
-  return localStorage.getItem(key);
-}
 
 // Pre-compile a set of all preset subject names for GA tracking classification
 const presetSubjectNames = new Set(
@@ -207,13 +201,10 @@ export default function PES_Universal_Calculator() {
     } catch { return null; }
   });
   const [lastSynced, setLastSynced] = useState(() => readFreshPESUStorage('pesu_last_synced') || '');
+  const pesuSync = usePesuPortalSync({ hasProfile: !!pesuProfile, setLastSynced, setPortalData });
 
   useEffect(() => {
-    const savedAt = Number(localStorage.getItem('pesu_saved_at'));
-    if (!savedAt || Date.now() - savedAt > PESU_DATA_TTL_MS) {
-      ['pesu_profile', 'pesu_portal_data', 'pesu_username', 'pesu_last_synced', 'pesu_saved_at']
-        .forEach((key) => localStorage.removeItem(key));
-    }
+    if (!isPESUCacheFresh()) clearPESUStorage();
   }, []);
 
   // --- UI State ---
@@ -1724,10 +1715,8 @@ export default function PES_Universal_Calculator() {
         on activeTab, so React remounts its ENTIRE subtree on every tab switch — which
         would wipe this tab's in-memory login/profile/portal state each time. Keeping the
         PESU tab here — always mounted, merely CSS-hidden when inactive — preserves the
-        login session, fetched data, per-subject edits, and the selected sub-tab across
-        tab switches. Credentials are still never persisted: only in-session memory
-        survives, and it's gone on refresh/close. The layout classes mirror the
-        motion.div so the tab sits in the same place with the same width/padding.
+        fetched data, per-subject edits, and the selected sub-tab across tab switches.
+        It also lets the component sync the PESU session on startup from any app tab.
       */}
       <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${activeTab === 'pesu' ? '' : 'hidden'}`}>
         {activeTab === 'pesu' && (
@@ -1750,6 +1739,7 @@ export default function PES_Universal_Calculator() {
           setPortalData={setPortalData}
           lastSynced={lastSynced}
           setLastSynced={setLastSynced}
+          pesuSync={pesuSync}
         />
       </div>
 
@@ -1909,7 +1899,7 @@ export default function PES_Universal_Calculator() {
             ATTENDANCE_MIN_PERCENT={ATTENDANCE_MIN_PERCENT}
             pesuProfile={pesuProfile}
             portalData={portalData}
-            setPortalData={setPortalData}
+            pesuSync={pesuSync}
             lastSynced={lastSynced}
             subjects={subjects}
             marks={marks}

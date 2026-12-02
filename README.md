@@ -5,7 +5,7 @@
 ![React](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7.2-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+[![License](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)](LICENSE)
 
 **A powerful, offline-first SGPA/CGPA calculator built for PES University students.**
 *Also works for VTU, IIT, and any custom grading scheme!*
@@ -67,6 +67,8 @@
 
 ### 🎓 PESU Academy Portal Integration
 - **Direct Portal Sync** - Log in with your PESU Academy credentials to fetch live profile, timetable, attendance, and academic events
+- **Automatic Refresh** - The calculator syncs when you open or reload it. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
+- **Seating Info** - View exam dates, times, blocks, and terminals from the PESU web portal. Current and upcoming exams stay above completed exams.
 - **One-Click Results Import** - Automatically detect semester presets, map subjects, and load ISA/ESA scores into the calculator
 - **Interactive Attendance Planner** - Use the live timetable and calendar data to model bunked days, safe margins, and class recovery across the semester
 - **Academic Schedule & Events** - View instructional days, exams, holidays, and subject-level attendance snapshots directly from the academy calendar
@@ -458,23 +460,29 @@ Contributions are welcome! Here's how:
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Copyright © 2026 AAK1767. The calculator is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). [Full license text](LICENSE)
 
 ## 🔒 Privacy and Data Handling
 
 - Calculator inputs are stored locally in your browser to support the offline-first experience.
 - PESU Academy credentials are sent over HTTPS to the configured authentication/portal services only for the requested operation. They are not stored or logged by this project.
-- Profile, timetable, attendance, and results data from PESU Academy is held in memory for the current page session and is not persisted by the app.
+- The calculator holds an encrypted PESU session cookie for up to 30 days. On HTTPS deployments it uses `HttpOnly`, `Secure`, and `SameSite=Strict`. It uses the [PESU mobile refresh token](https://github.com/pesu-dev/oauth2/blob/main/docs/superpowers/specs/2026-10-23-resource-api-and-scopes-design.md) when the web session ends. If PESU only issues a web session or rejects the refresh token, students may need to sign in again sooner. Provisional results use the web session and remain available as a labeled saved copy when the calculator switches to mobile data.
+- Profile, timetable, attendance, results, and seating assignments are cached locally in the browser for up to 30 days after the last update. Seating info includes only the fields shown in the seating table. Signing out clears the session cookie and this cache.
 - Optional feedback is sent to the project maintainer's Discord webhook. Do not include passwords, SRNs, grades, or other sensitive information in feedback.
 - Anonymous product analytics may record feature usage and coarse event metadata. It is not intended to receive credentials or academic marks.
 - This is an unofficial tool and is not affiliated with or endorsed by PES University. Review the deployed instance's privacy policy and hosting configuration before entering credentials.
+
+For Vercel deployments, set the server-only `PESU_SESSION_SECRET` environment variable to a random 32-byte key encoded as 64 hexadecimal characters. Generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Changing this key invalidates existing calculator sessions. `npm run dev` generates a temporary key when the variable is absent.
 
 ---
 
 ## 🙏 Acknowledgments
 
-- PES University for the grading scheme and academy portal reference
-- [pesudev](https://github.com/pesudev) for developer resources and community inspiration
+- PES University for the grading scheme and the academic data provided by its web portal and mobile app API. [PESU Academy](https://www.pesuacademy.com/Academy/)
+- The PESU Developer Group for the authentication and profile API used by the calculator. [PESUAuth](https://github.com/pesu-dev/auth)
+- The PESU Developer Group and Vision2822 for the references used to implement and verify mobile session renewal and academic data requests. [PESU OAuth2 resource documentation](https://github.com/pesu-dev/oauth2/blob/main/docs/superpowers/specs/2026-10-23-resource-api-and-scopes-design.md), [Vision2822/pesu-api](https://github.com/Vision2822/pesu-api)
+- Discord for the webhook API that receives optional feedback. [Discord Webhooks](https://docs.discord.com/developers/resources/webhook)
+- Google and Vercel for usage analytics and performance measurement. [Google Analytics](https://developers.google.com/analytics/devguides/collection/ga4), [Vercel Web Analytics](https://vercel.com/docs/analytics), [Vercel Speed Insights](https://vercel.com/docs/speed-insights)
 - [PESUClaw](https://github.com/AAK1767/PESUClaw) for companion academy downloading capabilities
 - [Lucide](https://lucide.dev/) for beautiful icons
 - [Tailwind CSS](https://tailwindcss.com/) for the utility-first framework
