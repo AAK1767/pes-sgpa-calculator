@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  CalendarDays, CalendarRange, ClipboardList, Award, Clock, RefreshCw,
+  CalendarDays, CalendarRange, ClipboardList, Award, Armchair, Clock, RefreshCw,
   Loader2, Users, Send, Download, ChevronDown, ChevronRight, Check, AlertTriangle,
 } from 'lucide-react';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../utils/attendanceCalculations';
 import { buildAttendanceProjection } from '../utils/attendanceProjection';
 import { buildImportPlan, summarizeGrades } from '../utils/resultsImport';
+import PesuSeatingInfo from './PesuSeatingInfo';
 
 function fmtTime(t) {
   if (!t) return '';
@@ -665,9 +666,11 @@ function ProvisionalResults({ provisional }) {
   );
 }
 
-function ResultsView({ results, subjects, marks, onImportResults }) {
+function ResultsView({ results, subjects, marks, onImportResults, onSignInFor }) {
   const [mode, setMode] = useState('final');
   if (!results || results.error) return <EmptyNote>No results were found for your account.</EmptyNote>;
+  const hasProvisional = Array.isArray(results.provisional);
+  const needsProvisionalSignIn = !hasProvisional || !!results.provisionalSavedAt;
   return (
     <div>
       <div className="seg mb-4" role="group" aria-label="Result type">
@@ -681,13 +684,28 @@ function ResultsView({ results, subjects, marks, onImportResults }) {
         ? (
           <FinalResults
             final={results.final}
-            provisional={results.provisional}
+            provisional={results.provisionalSavedAt ? undefined : results.provisional}
             subjects={subjects}
             marks={marks}
             onImportResults={onImportResults}
           />
         )
-        : <ProvisionalResults provisional={results.provisional} />}
+        : (
+          <>
+            {needsProvisionalSignIn && (
+              <div className="notice notice-info mb-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <p>
+                  {results.provisionalSavedAt && `Showing provisional results saved on ${new Date(results.provisionalSavedAt).toLocaleString()}. `}
+                  Sign in to get the latest provisional results.
+                </p>
+                <button id="pesu-provisional-sign-in" type="button" onClick={() => onSignInFor?.('provisional')} disabled={!onSignInFor} className="btn btn-secondary btn-sm">
+                  Sign in again
+                </button>
+              </div>
+            )}
+            {hasProvisional && <ProvisionalResults provisional={results.provisional} />}
+          </>
+        )}
     </div>
   );
 }
@@ -787,9 +805,10 @@ const TABS = [
   { key: 'attendance', label: 'Attendance', Icon: ClipboardList },
   { key: 'timetable', label: 'Timetable', Icon: CalendarDays },
   { key: 'calendar', label: 'Calendar', Icon: CalendarRange },
+  { key: 'seating', label: 'Seating Info', Icon: Armchair },
 ];
 
-export function PortalData({ status, data, error, onRetry, canRetry, onSendToPlanner, subjects, marks, onImportResults }) {
+export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, onSendToPlanner, subjects, marks, onImportResults, onSignInFor }) {
   const [view, setView] = useState('results');
 
   if (status === 'idle') return null;
@@ -801,7 +820,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, onSendToPla
           <Loader2 className="h-5 w-5 animate-spin text-accent" />
           <div>
             <div className="text-sm font-medium text-ink">Loading your timetable, attendance and results…</div>
-            <div className="text-xs text-ink-3">Signing in to the portal. This can take a few seconds.</div>
+            <div className="text-xs text-ink-3">Connecting to the portal. This can take a few seconds.</div>
           </div>
         </div>
       </div>
@@ -821,7 +840,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, onSendToPla
             <RefreshCw className="h-3.5 w-3.5" /> Try again
           </button>
         ) : (
-          <p className="text-xs text-ink-3">Sign out and sign in again to retry.</p>
+          <p className="text-xs text-ink-3">Sign in again to retry.</p>
         )}
       </div>
     );
@@ -852,6 +871,9 @@ export function PortalData({ status, data, error, onRetry, canRetry, onSendToPla
 
       {view === 'timetable' && <TimetableView tt={data?.timetable} />}
       {view === 'calendar' && <CalendarView calendar={data?.calendar} />}
+      {view === 'seating' && (
+        <PesuSeatingInfo seating={data?.seating} onSignInFor={onSignInFor} onRetry={canRetry ? onRetry : undefined} isSyncing={isSyncing} />
+      )}
       {view === 'attendance' && (
         <AttendanceView
           att={data?.attendance}
@@ -861,12 +883,13 @@ export function PortalData({ status, data, error, onRetry, canRetry, onSendToPla
         />
       )}
       {view === 'results' && (
-        <div id="results-section">
+        <div id="results-section" tabIndex={-1}>
           <ResultsView
             results={data?.results}
             subjects={subjects}
             marks={marks}
             onImportResults={onImportResults}
+            onSignInFor={onSignInFor}
           />
         </div>
       )}

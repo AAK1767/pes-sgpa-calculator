@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { fetchAllPortalData } from './server/pesuPortal.js'
+import { randomBytes } from 'node:crypto'
+import { createPesuPortalHandler } from './api/pesu-portal.js'
 
 // The /api/* serverless functions only run on Vercel (or under `vercel dev`), NOT under
 // `vite dev`. So during local dev we proxy the PESU auth call straight to the upstream
@@ -16,32 +17,24 @@ function pesuPortalDevPlugin() {
   return {
     name: 'pesu-portal-dev',
     configureServer(server) {
-      server.middlewares.use('/api/pesu-portal', (req, res, next) => {
-        if (req.method !== 'POST') return next()
-        let raw = ''
-        req.on('data', (c) => { raw += c })
-        req.on('end', async () => {
-          const send = (code, obj) => {
-            res.statusCode = code
-            res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify(obj))
-          }
+      const handler = createPesuPortalHandler({
+        secret: process.env.PESU_SESSION_SECRET || randomBytes(32).toString('hex'),
+        secure: false,
+      })
+      server.middlewares.use('/api/pesu-portal', async (req, res) => {
+        if (req.method === 'POST') {
           try {
-            const { username, password } = JSON.parse(raw || '{}')
-            if (!username || !password) return send(400, { ok: false, error: 'Username and password are required.' })
-            const data = await fetchAllPortalData({ username, password })
-            return send(data.ok ? 200 : 401, data.ok ? data : { ok: false, error: data.error || 'Sign-in failed.' })
-          } catch (e) {
-            const cause = e?.cause || {}
-            console.error('PESU portal (dev) error:', e?.message || e)
-            if (cause.code || cause.message) console.error('  cause:', cause.code || '', cause.message || '')
-            return send(502, {
-              ok: false,
-              error: e?.message || 'Could not reach the PESU Academy portal. Please try again later.',
-              cause: cause.code || undefined,
-            })
+            let raw = ''
+            for await (const chunk of req) raw += chunk
+            req.body = JSON.parse(raw || '{}')
+          } catch {
+            res.statusCode = 400
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ ok: false, error: 'Invalid JSON.' }))
+            return
           }
-        })
+        }
+        await handler(req, res)
       })
     },
   }

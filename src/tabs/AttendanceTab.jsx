@@ -72,13 +72,15 @@ export default function AttendanceTab({
   ATTENDANCE_MIN_PERCENT,
   pesuProfile,
   portalData,
-  setPortalData,
+  pesuSync,
   lastSynced,
   setActiveTab,
   subjects,
   marks,
 }) {
-  const isLoggedIn = !!pesuProfile;
+  const hasSavedProfile = !!pesuProfile;
+  const { sessionStatus, portalStatus, portalError, refreshPortal } = pesuSync;
+  const needsSignIn = sessionStatus === 'expired' || sessionStatus === 'sign-in-failed';
   const activeAttendanceSemester = portalData?.attendance?.[0]?.semester;
   const attendanceCalendar = filterAttendanceCalendar(portalData?.calendar, activeAttendanceSemester);
   const displayAttendanceCalendar = filterAttendanceCalendarForDisplay(
@@ -123,7 +125,23 @@ export default function AttendanceTab({
 
   return (
     <div className="space-y-4">
-      {isLoggedIn && portalData && formattedLastSynced && (
+      {hasSavedProfile && needsSignIn && (
+        <div className="notice notice-info flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div role="status">
+            <p>{sessionStatus === 'expired' ? 'Your PESU Academy session ended.' : 'Sign in to sync your PESU attendance.'}</p>
+            {portalData && formattedLastSynced && (
+              <p className="mt-1 text-xs text-ink-3">Showing saved PESU data from {formattedLastSynced}.</p>
+            )}
+          </div>
+          <a href="#/pesu" className="btn btn-secondary btn-sm">Sign in again</a>
+        </div>
+      )}
+
+      {hasSavedProfile && !needsSignIn && portalStatus === 'error' && (
+        <p className="notice notice-info text-sm" role="status">{portalError}</p>
+      )}
+
+      {hasSavedProfile && !needsSignIn && portalData && formattedLastSynced && (
         <p className="text-xs text-ink-3">Last synced {formattedLastSynced}</p>
       )}
 
@@ -132,7 +150,8 @@ export default function AttendanceTab({
         key={JSON.stringify([pesuProfile?.srn || pesuProfile?.prn || '', activeAttendanceSemester, portalData?.calendar?.calendar?.start])}
         lastSynced={lastSynced}
         portalDataIdentity={portalData}
-        setPortalData={setPortalData}
+        onRefresh={needsSignIn ? undefined : refreshPortal}
+        isSyncing={portalStatus === 'loading'}
         pesuProfile={pesuProfile}
         username={pesuProfile?.srn || pesuProfile?.prn || ''}
         calcSubjects={subjects}
@@ -144,7 +163,7 @@ export default function AttendanceTab({
       />
 
       {/* Current attendance */}
-      <Section id="mode-1-details" title="Current attendance" hint="Your attendance now, and how many classes you can miss in a row" open={!isLoggedIn}>
+      <Section id="mode-1-details" title="Current attendance" hint="Your attendance now, and how many classes you can miss in a row" open={!hasSavedProfile}>
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             label="Classes held so far"
@@ -395,7 +414,7 @@ export default function AttendanceTab({
         )}
       </Section>
 
-      {isLoggedIn && portalData?.calendar && (
+      {hasSavedProfile && portalData?.calendar && (
         <Section title="Academic calendar" hint="Events and holidays from PESU Academy">
           <CalendarView calendar={displayAttendanceCalendar} />
         </Section>

@@ -4,6 +4,7 @@ import {
   parseSemesterOptions,
   parseTimetable,
   parseAttendance,
+  parseSeatingInfo,
   parseResultsFinal,
   parseResultsProvisional,
   parseCalendarEvents,
@@ -20,6 +21,33 @@ describe('extractCsrf', () => {
     expect(extractCsrf('<meta content="xyz-9" name="csrf-token">')).toBe('xyz-9');
     expect(extractCsrf('<input type="hidden" name="_csrf" value="tok-7"/>')).toBe('tok-7');
     expect(extractCsrf('<div>no token here</div>')).toBeNull();
+  });
+});
+
+describe('parseSeatingInfo', () => {
+  const table = (rows) => `
+    <div>Private notice outside the seating table</div>
+    <table id="seatinginfo">
+      <thead><tr><th>Assessment Name</th><th>Course Code</th><th>Date</th><th>Time</th><th>Terminal</th><th>Block</th><th>Internal field</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
+  it('reads only the published exam fields and parses the exam window in IST', () => {
+    const html = table(`<tr><td>Mock ESA</td><td>TEST123</td><td>01-Dec 2026</td>
+      <td>08-30 AM - 10-00 AM</td><td>6</td><td>Test Block</td><td>Private value</td></tr>`);
+    expect(parseSeatingInfo(html)).toEqual([{
+      assessment: 'Mock ESA', courseCode: 'TEST123', date: '01-Dec 2026',
+      time: '08-30 AM - 10-00 AM', terminal: '6', block: 'Test Block',
+      startsAt: Date.parse('2026-12-01T08:30:00+05:30'),
+      endsAt: Date.parse('2026-12-01T10:00:00+05:30'),
+    }]);
+  });
+
+  it('keeps the location for exams with missing times and recognizes empty tables', () => {
+    const html = table('<tr><td>Mock ISA</td><td>TEST456</td><td>01-Dec 2026</td><td>To be announced</td><td>2</td><td>Test Hall</td></tr>');
+    expect(parseSeatingInfo(html)).toMatchObject([{ terminal: '2', block: 'Test Hall', startsAt: null, endsAt: null }]);
+    expect(parseSeatingInfo(table(''))).toEqual([]);
+    expect(parseSeatingInfo('<table id="another-table"></table>')).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown,
-  RefreshCw, Send, Edit2, RotateCcw, LogIn, Eye, EyeOff,
+  RefreshCw, Send, Edit2, RotateCcw, LogIn,
 } from 'lucide-react';
 import {
   buildAttendancePlan, parseNonNegativeInt,
@@ -67,7 +67,8 @@ export default function InteractiveAttendancePlanner({
   username = '',
   lastSynced,
   calcSubjects,
-  setPortalData,
+  onRefresh,
+  isSyncing,
   setActiveTab,
   bufferPercent,
   setBufferPercent,
@@ -75,12 +76,6 @@ export default function InteractiveAttendancePlanner({
 }) {
   const isLoggedIn = !!pesuProfile;
 
-  // --- Resync Modal State ---
-  const [showSyncModal, setShowSyncModal] = useState(false);
-  const [syncPassword, setSyncPassword] = useState('');
-  const [showSyncPassword, setShowSyncPassword] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncError, setSyncError] = useState('');
   const [showEndDateEditor, setShowEndDateEditor] = useState(false);
   const [customEndDate, setCustomEndDate] = useState(
     () => localStorage.getItem('pes_attendance_custom_end_date') || ''
@@ -90,11 +85,7 @@ export default function InteractiveAttendancePlanner({
   const todayStr = useMemo(() => todayIsoLocal(), []);
   const [currentYear, setCurrentYear] = useState(() => parseInt(todayStr.split('-')[0], 10));
   const [currentMonth, setCurrentMonth] = useState(() => parseInt(todayStr.split('-')[1], 10) - 1);
-  const [excludeTodayClasses, setExcludeTodayClasses] = useState(() => {
-    const shouldExclude = sessionStorage.getItem('pes_attendance_exclude_today_once') === 'true';
-    sessionStorage.removeItem('pes_attendance_exclude_today_once');
-    return shouldExclude;
-  });
+  const [excludeTodayClasses, setExcludeTodayClasses] = useState(false);
 
   const [manualOverrides, setManualOverrides] = useState(() => {
     try {
@@ -105,10 +96,9 @@ export default function InteractiveAttendancePlanner({
     }
   });
 
-  const previousPortalDataRef = useRef(portalDataIdentity);
-  useEffect(() => {
-    if (previousPortalDataRef.current === portalDataIdentity) return;
-    previousPortalDataRef.current = portalDataIdentity;
+  const [previousPortalData, setPreviousPortalData] = useState(portalDataIdentity);
+  if (previousPortalData !== portalDataIdentity) {
+    setPreviousPortalData(portalDataIdentity);
     setExcludeTodayClasses(true);
 
     setManualOverrides((prev) => {
@@ -122,7 +112,7 @@ export default function InteractiveAttendancePlanner({
       );
       return refreshedOverrides;
     });
-  }, [portalDataIdentity]);
+  }
 
   useEffect(() => {
     localStorage.setItem('pes_attendance_manual_overrides', JSON.stringify(manualOverrides));
@@ -146,58 +136,6 @@ export default function InteractiveAttendancePlanner({
     }
   };
 
-  const handleSyncSubmit = async (e) => {
-    e.preventDefault();
-    if (!syncPassword || isSyncing) return;
-    setIsSyncing(true);
-    setSyncError('');
-
-    try {
-      const pass = syncPassword;
-      const user = username || localStorage.getItem('pesu_username') || '';
-      if (!user) {
-        setSyncError('Your SRN/PRN is unavailable. Sign in again from the PESU Academy tab.');
-        return;
-      }
-      const res = await fetch('/api/pesu-portal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user, password: pass }),
-      });
-      let data = {};
-      try { data = await res.json(); } catch { data = {}; }
-      if (res.ok && data.ok) {
-        setPortalData?.(data);
-        localStorage.setItem('pesu_saved_at', String(Date.now()));
-        localStorage.setItem('pesu_portal_data', JSON.stringify(data));
-        localStorage.setItem('pesu_last_synced', new Date().toISOString());
-        try {
-          const savedOverrides = JSON.parse(localStorage.getItem('pes_attendance_manual_overrides') || '{}');
-          const refreshedOverrides = Object.fromEntries(
-            Object.entries(savedOverrides)
-              .map(([key, override]) => {
-                const { classesLeft: _classesLeft, ...manualValues } = override || {};
-                return [key, manualValues];
-              })
-              .filter(([, override]) => Object.keys(override).length > 0)
-          );
-          localStorage.setItem('pes_attendance_manual_overrides', JSON.stringify(refreshedOverrides));
-        } catch {
-          localStorage.removeItem('pes_attendance_manual_overrides');
-        }
-        setShowSyncModal(false);
-        setSyncPassword('');
-        sessionStorage.setItem('pes_attendance_exclude_today_once', 'true');
-        window.location.reload();
-      } else {
-        setSyncError(data.error || 'Sync failed. Please check your password and try again.');
-      }
-    } catch {
-      setSyncError('Network error. Could not reach the portal service.');
-    } finally {
-      setIsSyncing(false);
-    }
-  };
 
   const targetBuffer = bufferPercent;
   const setTargetBuffer = setBufferPercent;
@@ -412,15 +350,12 @@ export default function InteractiveAttendancePlanner({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowSyncModal(true)}
-              className="btn btn-secondary btn-sm"
-              title="Refresh data from PESU Academy"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              Refresh from PESU
-            </button>
+            {onRefresh && (
+              <button type="button" onClick={onRefresh} disabled={isSyncing} className="btn btn-secondary btn-sm">
+                <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                {isSyncing ? 'Refreshing…' : 'Refresh from PESU'}
+              </button>
+            )}
 
             {Object.keys(manualOverrides).length > 0 && (
               <button type="button" onClick={resetOverrides} className="btn btn-ghost btn-sm">
@@ -454,66 +389,6 @@ export default function InteractiveAttendancePlanner({
         </label>
       </section>
 
-      {/* Resync modal */}
-      {showSyncModal && (
-        <div
-          className="fixed inset-0 z-[999] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
-          onClick={() => setShowSyncModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Refresh from PESU Academy"
-            className="relative w-full max-w-sm rounded-t-xl border border-line bg-surface p-5 sm:rounded-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-ink">Refresh from PESU Academy</h3>
-            <p className="mt-1 text-sm text-ink-2">Enter your password to reload your timetable, calendar and attendance.</p>
-            <form onSubmit={handleSyncSubmit} className="mt-4 space-y-4">
-              <div className="relative">
-                <input
-                  type={showSyncPassword ? 'text' : 'password'}
-                  placeholder="PESU Academy password"
-                  aria-label="PESU Academy password"
-                  value={syncPassword}
-                  onChange={(e) => setSyncPassword(e.target.value)}
-                  className="input pr-10"
-                  required
-                  disabled={isSyncing}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSyncPassword((p) => !p)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
-                  aria-label={showSyncPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showSyncPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {syncError && <p className="text-sm text-bad">{syncError}</p>}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => { setShowSyncModal(false); setSyncPassword(''); setSyncError(''); }}
-                  className="btn btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button type="submit" disabled={isSyncing} className="btn btn-primary">
-                  {isSyncing ? (
-                    <span className="flex items-center gap-1.5">
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      Syncing…
-                    </span>
-                  ) : (
-                    'Refresh now'
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Subject table */}
       <details className="disclosure panel" open>
