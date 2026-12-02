@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How to Calculate SGPA, CGPA and Attendance | PESU Calculator</title>
-  <meta name="description" content="Work through credit-weighted SGPA and CGPA examples, estimate the effect of a grade change, and calculate how one missed class affects attendance.">
+  <title>PESU Grade Guide | GPA, ISA &amp; ESA Targets, and Attendance</title>
+  <meta name="description" content="PES grade analysis with worked SGPA, CGPA, ISA 2, ESA and attendance examples. Find out how to import results and download PESU Academy slides.">
   <link rel="canonical" href="https://pes-sgpa-calculator.vercel.app/calculator-guide.html">
   <link rel="icon" href="/logo.png">
   <style>
@@ -17,16 +17,31 @@
 <body>
   <nav aria-label="Site"><a href="/">PESU Calculator</a></nav>
   <main>
-    <h1>SGPA, CGPA and attendance formulas</h1>
-    <h2>How is semester SGPA calculated?</h2>
+    <h1>PESU grades, GPA and attendance</h1>
+    <p>Use these examples to interpret grades and plan assessments in PESU Calculator, an independent tool for students at PES University (PES or PESU). The university grew out of PES Institute of Technology (PESIT). Use the grading scheme for your programme and year. <a href="https://pes.edu/history/">PES University history</a>.</p>
+    <p>You can bookmark the <a href="/">PESU calci</a> at pes-sgpa-calculator.vercel.app.</p>
+    <h2>Calculate PES SGPA from marks or grades</h2>
+    <p>Open <a href="/#/subjects">Subjects</a> and load your semester preset. The calculator includes first-year Physics and Chemistry cycles and semester presets for CSE, AIML and ECE. Use the editable template for a different subject list or an older PESIT grading scheme.</p>
+    <p>Enter ISA, assignment, lab and ESA marks to estimate your grades. If you already know your letter grades, use the <strong>Quick SGPA calculator</strong> and select a grade for each subject. Check the course credits before comparing the result with your transcript.</p>
+    <h3>How is semester SGPA calculated?</h3>
+    <p>GPA means grade point average. In this guide, SG or SGPA refers to a semester GPA, and CG or CGPA refers to the cumulative GPA across semesters.</p>
     <p>Multiply each subject's grade points by its credits. Add those products and divide by the total semester credits. Use the grade points assigned to each letter grade in your selected grading scheme.</p>
     <p>For example, a 4-credit subject at 9 points contributes 36 points, and a 2-credit subject at 8 points contributes 16. Together they give (36 + 16) / 6 = <strong>8.67 SGPA</strong>.</p>
     <p>To estimate the impact of improving one grade, divide the extra weighted points by your semester credits. In a 24-credit semester, moving a 5-credit course from 8 to 9 points adds 5 / 24, or about <strong>0.21 SGPA</strong>. <a href="/">Open the SGPA calculator</a>.</p>
-    <h2>How do semester credits affect CGPA?</h2>
+    <h2>How do you convert semester SGPAs to CGPA?</h2>
     <p>Weight each semester's SGPA by its credits. For a 20-credit semester at 8.00 and a 24-credit semester at 9.00, the combined CGPA is (20 × 8 + 24 × 9) / 44 = <strong>8.55</strong>. The second semester contributes more because it carries more credits. <a href="/#/cgpa">Calculate your CGPA</a>.</p>
-    <h2>What happens if you miss one class?</h2>
-    <p>Attendance percentage is 100 × classes attended / classes held. If you have attended 24 of 30 classes, your attendance is 80%. Missing the next class changes the denominator to 31 and keeps the numerator at 24, giving <strong>77.42%</strong>. A cancelled class changes neither count.</p>
-    <p>Use the figures for the individual subject when deciding which period to skip. <a href="/#/attendance">Open the attendance planner</a>.</p>
+    <h2>PES grade analysis from ISA, ESA and assignment marks</h2>
+    <p>In a subject with two ISAs worth 20 points each and an assignment worth 10, scores of 32/40, 30/40 and 9/10 contribute 16 + 15 + 9 = <strong>40 out of 50</strong> to the internal total. Check the weights and maximum marks for your subject before applying this example.</p>
+    <h3>How many ESA marks do you need for an A?</h3>
+    <p>Suppose a subject has 40 out of 50 in internals and the remaining 50 points come from the Semester End Assessment (ESA). If the A cutoff is 80, you need another 40 points. On an ESA marked out of 100, the safe target is <strong>80/100</strong>. The exact target depends on the subject weights, grade cutoff and rounding.</p>
+    <p>Use <a href="/#/analysis">Grade analysis</a> to compare ESA targets by subject. If ISA 2 is still ahead, the ISA 2 planner estimates the marks needed in that assessment for a chosen grade and an assumed ESA score. Use the <a href="/#/reverse">reverse SGPA calculator</a> to compare the ESA targets across subjects for a goal such as 8.5 SGPA.</p>
+    <h2>How do you import PESU Academy results?</h2>
+    <p>Open <a href="/#/pesu">PESU Academy</a>, sign in, select a semester in the final results, and preview the import. When the portal publishes a final letter grade without a numeric ESA mark, the calculator may fill in the lowest safe ESA score that reproduces the grade from the available marks. The preview labels that score as an estimate.</p>
+    <h2>How many classes can you miss and stay at 75%?</h2>
+    <p>Attendance percentage is 100 × classes attended / classes held. If you have attended 24 of 30 classes, your attendance is 80%. Missing the next class changes the denominator to 31 and keeps the numerator at 24, giving <strong>77.42%</strong>. At a 75% target, you could miss two classes in a row and stay at 24/32 = <strong>75%</strong>. Missing a third would take you below the target. A cancelled class changes neither count.</p>
+    <p>Use the figures for the individual subject when deciding which period to skip. <a href="/#/attendance">Open the PES attendance tracker</a>.</p>
+    <h2>How to download PESU Academy slides and assignments</h2>
+    <p>Open the course and its units in PESU Academy to find the slides, notes and assignment files posted for your class. In the <a href="https://github.com/AAK1767/PESUClaw#usage">PESUClaw companion extension</a>, choose Slides or Assignments and select the files you want to download.</p>
   </main>
 </body>
 </html>
