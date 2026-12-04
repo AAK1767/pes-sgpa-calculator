@@ -120,14 +120,18 @@ export default function PES_Universal_Calculator() {
 
     const savedSubjects = JSON.parse(saved);
     return savedSubjects.map((subject) => {
-      const isScaledCieL1 = CIE_L1_NAMES.has(subject?.name)
-        && subject.isa1Max === 20
+      if (!CIE_L1_NAMES.has(subject?.name)) return subject;
+
+      const restoredSubject = subject.esaWeight == null
+        ? { ...subject, esaWeight: 50 }
+        : subject;
+      const isScaledCieL1 = subject.isa1Max === 20
         && subject.isa2Max === 20
         && subject.esaMax === 50;
 
       return isScaledCieL1
-        ? { ...subject, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 }
-        : subject;
+        ? { ...restoredSubject, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 }
+        : restoredSubject;
     });
   });
 

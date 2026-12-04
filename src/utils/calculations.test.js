@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { SemesterPresets } from "../constants/presets";
 import {
   clampEnteredMarks,
   getFinalIsaSummary,
@@ -62,6 +63,19 @@ describe("calculations utilities", () => {
       totalWeight: 120,
     });
   });
+
+  it.each(["CSE Sem 3", "AIML Sem 3", "ECE Sem 3"])(
+    "grades Innovation & Entrepreneurship Part 1 marks in the %s preset",
+    (preset) => {
+      const subject = SemesterPresets[preset].find(({ name }) => name.startsWith("CIE"));
+      const marks = { [subject.id]: { isa1: 36, isa2: 36, assignment: 8, esa: 60 } };
+
+      const metrics = getSubjectMetrics(subject, marks);
+
+      expect(metrics).toMatchObject({ cieRounded: 40, esaRounded: 40, finalScore: 80 });
+      expect(getGradeInfo(metrics.finalScore, subject).grade).toBe("A");
+    },
+  );
 
   it("returns a safe default shape when marks are missing for the subject", () => {
     const subject = buildSubject({ id: 99 });
