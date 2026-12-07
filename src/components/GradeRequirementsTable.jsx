@@ -2,31 +2,35 @@ import { useState } from 'react';
 import { GRADE_TABLE_KEY } from '../utils/backup';
 import { shortCieName } from '../utils/resultsImport';
 
-function MissingMarks({ subject, entry, isa2, onOpenMark }) {
+const assessmentLabels = { isa1: 'ISA 1', isa2: 'ISA 2', assignment: 'Assignment', lab: 'Lab' };
+
+function MissingMarks({ subject, isa2, onOpenMark }) {
   if (isa2 && (subject.hasIsa2 === false || subject.isa2Entered)) return null;
 
-  const assessments = [
-    ['isa1', 'ISA 1', subject.hasIsa1 !== false],
-    ['isa2', 'ISA 2', !isa2 && subject.hasIsa2 !== false],
-    ['assignment', 'Assignment', subject.hasAssignment],
-    ['lab', 'Lab', subject.hasLab],
-  ];
-  const missing = assessments
-    .filter(([field, , enabled]) => enabled && (entry?.[field] == null || entry[field] === ''));
+  const missing = subject.missingInternals.filter(({ field }) => !isa2 || field !== 'isa2');
+  const awaitingMarks = !isa2 && subject.awaitingInternals;
 
   return missing.length > 0 && (
-    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-3">
-      <span>Enter marks for</span>
-      {missing.map(([field, defaultLabel]) => {
-        const label = subject.customConfig?.labels?.[field] || defaultLabel;
-        return (
-          <button key={field} type="button" aria-label={`Enter ${label} marks for ${subject.name}`}
-            className="py-0.5 text-accent underline underline-offset-2"
-            onClick={() => onOpenMark(subject.id, field)}>
-            {label}
-          </button>
-        );
-      })}
+    <div className="mt-1 text-xs text-ink-3">
+      <span>Missing marks</span>
+      <ul className="flex flex-wrap gap-x-3">
+        {missing.map(({ field, estimate, max }) => {
+          const label = subject.customConfig?.labels?.[field] || assessmentLabels[field];
+          const assumedMark = isa2 && field !== 'isa1' ? max : estimate;
+          return (
+            <li key={field} className="max-w-full break-words">
+              <button type="button" aria-label={`Enter ${label} marks for ${subject.name}`}
+                className="max-w-full break-words py-0.5 text-left text-accent underline underline-offset-2"
+                onClick={() => onOpenMark(subject.id, field)}>
+                {label}
+              </button>
+              {!awaitingMarks && (
+                <span>{assumedMark === null ? ` (uses 0/${max})` : ` (est. ${assumedMark}/${max})`}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -59,7 +63,7 @@ function loadSelection() {
   }
 }
 
-export default function GradeRequirementsTable({ rows, marks, onOpenMark, className = '' }) {
+export default function GradeRequirementsTable({ rows, onOpenMark, className = '' }) {
   const [selection, setSelection] = useState(loadSelection);
   const { exam } = selection;
   const isa2 = exam === 'ISA 2';
@@ -84,7 +88,10 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
           aria-pressed={exam === name} onClick={() => updateSelection({ ...selection, exam: name })}>{name}</button>)}
       </div>
       {isa2 && <p className="text-xs text-ink-3">
-        Shows the ISA 2 score needed for E or D before the ESA. Missing lab and assignment marks count as full marks.
+        Shows the ISA 2 score needed for E or D before the ESA, using the estimated marks shown in each row.
+      </p>}
+      {!isa2 && rows.some((row) => row.missingInternals.length > 0 && !row.awaitingInternals) && <p className="text-xs text-ink-3">
+        Estimated ESA targets use the assumed marks shown for each subject.
       </p>}
       <label className="flex items-center gap-3 text-sm md:hidden">Target grade
         <select className="input w-auto" value={selected} onChange={event => updateSelection({ ...selection, [gradeField]: event.target.value })}>
@@ -116,7 +123,7 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
                     {shortName && <span aria-hidden="true" className="md:hidden">{shortName}</span>}
                   </div>
                   <div className="text-xs text-ink-3">{sub.credits} credits &middot; {isa2 && sub.hasIsa2 === false ? 'No ISA 2' : exam + ' out of ' + (isa2 ? sub.isa2Max : sub.esaMax)}</div>
-                  <MissingMarks subject={sub} entry={marks[sub.id]} isa2={isa2} onOpenMark={onOpenMark} />
+                  <MissingMarks subject={sub} isa2={isa2} onOpenMark={onOpenMark} />
                 </td>
 
                 {visibleGrades.map(([grade]) => {
@@ -133,6 +140,7 @@ export default function GradeRequirementsTable({ rows, marks, onOpenMark, classN
                               {sub.hasIsa2 === false ? 'N/A' : sub.isa2Entered ? 'Entered' : req.isa2Needed ?? <Unreachable />}
                             </span>
                           )
+                          : sub.awaitingInternals ? <span className="text-xs text-ink-3">Awaiting marks</span>
                           : !req.possible ? <Unreachable />
                           : req.alreadyAchieved ? <span className="text-sm text-good">0</span>
                           : <>

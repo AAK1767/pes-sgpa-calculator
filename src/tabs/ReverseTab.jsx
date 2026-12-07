@@ -288,7 +288,7 @@ export default function ReverseTab({
           <h2 className="text-base font-semibold text-ink">Marks needed by grade</h2>
         </div>
 
-        <GradeRequirementsTable rows={minimumPassingTable} marks={marks} onOpenMark={onOpenMark} className="" />
+        <GradeRequirementsTable rows={minimumPassingTable} onOpenMark={onOpenMark} />
       </section>
     </div>
   );

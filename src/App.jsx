@@ -1597,12 +1597,26 @@ export default function PES_Universal_Calculator() {
   // --- Minimum Passing Table Logic ---
   const getMinimumPassingTable = () => {
     return subjects.map(sub => {
-      const esaMax = markMaximum(sub, marks[sub.id], 'esa');
+      const entry = marks[sub.id];
+      const esaMax = markMaximum(sub, entry, 'esa');
+      const {
+        hasIsa1, hasIsa2, hasAssignment, hasLab,
+        momentumIsa2Marks, momentumAssignmentMarks, momentumLabMarks,
+      } = getSubjectMetrics(sub);
+      const internals = [
+        ['isa1', sub.hasIsa1 !== false, hasIsa1, null],
+        ['isa2', sub.hasIsa2 !== false, hasIsa2, momentumIsa2Marks],
+        ['assignment', sub.hasAssignment, hasAssignment, momentumAssignmentMarks],
+        ['lab', sub.hasLab, hasLab, momentumLabMarks],
+      ].filter(([, enabled]) => enabled);
+      const missingInternals = internals
+        .filter(([, , entered]) => !entered)
+        .map(([field, , , estimate]) => ({ field, estimate, max: markMaximum(sub, entry, field) }));
       const activeMap = sub.customGradeMap || GradeMap;
 
-      const internalMarks = { [sub.id]: { ...marks[sub.id], esa: 0 } };
+      const internalMarks = { [sub.id]: { ...entry, esa: 0 } };
       const gradeRequirements = activeMap.slice(0, -1).map(g => {
-        const result = getRequiredESAForGrade(sub, g.min, true);
+        const result = getRequiredESAForGrade(sub, g.min, true, { useMomentumInternals: true });
         const isa2Info = g.min <= 50 ? getRequiredISA2ForGradePure(
           sub, g.min, { assumeFullForEmptyInternals: true }, internalMarks,
         ) : null;
@@ -1629,8 +1643,10 @@ export default function PES_Universal_Calculator() {
       return {
         ...sub,
         esaMax,
-        isa2Max: markMaximum(sub, marks[sub.id], 'isa2'),
-        isa2Entered: marks[sub.id]?.isa2 != null && marks[sub.id].isa2 !== '',
+        isa2Max: markMaximum(sub, entry, 'isa2'),
+        isa2Entered: hasIsa2,
+        missingInternals,
+        awaitingInternals: missingInternals.length > 0 && missingInternals.length === internals.length,
         gradeRequirements,
         minimumToPass: passReq?.requiredEsa || 0,
         canPass: passReq?.possible || false

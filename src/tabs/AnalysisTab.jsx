@@ -496,7 +496,7 @@ export default function AnalysisTab({
           <Chevron />
         </summary>
 
-        <GradeRequirementsTable rows={minimumPassingTable} marks={marks} onOpenMark={onOpenMark} className="border-t border-line p-4" />
+        <GradeRequirementsTable rows={minimumPassingTable} onOpenMark={onOpenMark} className="border-t border-line p-4" />
       </details>
     </div>
   );
