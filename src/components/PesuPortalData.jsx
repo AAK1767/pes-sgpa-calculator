@@ -7,6 +7,7 @@ import {
   buildCurrentAttendanceStats, buildAttendancePlan, parseNonNegativeInt,
 } from '../utils/attendanceCalculations';
 import { buildAttendanceProjection } from '../utils/attendanceProjection';
+import { parseSemester } from '../utils/pesuMapping';
 import { buildImportPlan, summarizeGrades } from '../utils/resultsImport';
 import PesuSeatingInfo from './PesuSeatingInfo';
 
@@ -508,7 +509,8 @@ function ResultsImportPanel({ finalSem, provisionalSem, subjects, marks, onImpor
 
   const doImport = () => {
     if (!rebuildCreates.length) return;
-    const n = onImportResults({ mode: 'rebuild', fills: [], creates: rebuildCreates });
+    const semester = parseSemester(finalSem.semester) ?? parseSemester(finalSem.semesterLabel);
+    const n = onImportResults({ mode: 'rebuild', fills: [], creates: rebuildCreates, semester });
     const expected = rebuildCreates.length;
     setDone(typeof n === 'number' ? n : expected);
   };

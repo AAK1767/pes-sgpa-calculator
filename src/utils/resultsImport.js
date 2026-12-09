@@ -133,9 +133,10 @@ function presetCoverage(portalSubjects, presetSubjects) {
   return { matched, score };
 }
 
-export function findBestPreset(portalSubjects = []) {
+export function findBestPreset(portalSubjects = [], presetNames = Object.keys(SemesterPresets)) {
   let best = null;
-  for (const [name, presetSubjects] of Object.entries(SemesterPresets)) {
+  for (const name of presetNames) {
+    const presetSubjects = SemesterPresets[name];
     const coverage = presetCoverage(portalSubjects, presetSubjects);
     if (!best || coverage.matched > best.matched || (coverage.matched === best.matched && coverage.score > best.score)) {
       best = { name, total: presetSubjects.length, ...coverage };

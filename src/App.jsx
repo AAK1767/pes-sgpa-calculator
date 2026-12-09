@@ -10,6 +10,7 @@ import CgpaTab from './tabs/CgpaTab';
 import GuideTab from './tabs/GuideTab';
 import PesuAcademyTab from './tabs/PesuAcademyTab';
 import { trackEvent, setUserProperties } from './utils/analytics';
+import { getCalculatorPresetName, getImportedPesuPreset, getPesuPresetAnalytics } from './utils/pesuAnalytics';
 import { isRecord, makeBackup, readBackup, restoreBackup } from './utils/backup';
 import { clearPESUStorage, isPESUCacheFresh, readFreshPESUStorage } from './utils/pesuStorage';
 import { AppHeader, MobileNav } from './components/AppNav';
@@ -54,40 +55,14 @@ const CIE_L1_NAMES = new Set([
   'CIE Essentials of Innovation & Entrepreneurship - Part 1',
 ]);
 
-// Pre-compile a set of all preset subject names for GA tracking classification
-const presetSubjectNames = new Set(
-  Object.values(SemesterPresets).flatMap(presetList => presetList.map(sub => sub.name))
-);
-
-// Identify the active preset/cycle name from subjects list
-const getCyclePresetName = (subjectsList) => {
-  if (!subjectsList || subjectsList.length === 0) return 'Custom/Other';
-
-  for (const [presetName, presetSubjects] of Object.entries(SemesterPresets)) {
-    if (presetSubjects.length === subjectsList.length) {
-      const match = presetSubjects.every((presetSub, idx) => {
-        return presetSub.name === subjectsList[idx]?.name;
-      });
-      if (match) return presetName;
-    }
-  }
-
-  // Fallback: Check if names match but maybe order/IDs differ
-  const currentNames = new Set(subjectsList.map(s => s?.name));
-  for (const [presetName, presetSubjects] of Object.entries(SemesterPresets)) {
-    if (presetSubjects.length === subjectsList.length) {
-      const match = presetSubjects.every(presetSub => currentNames.has(presetSub.name));
-      if (match) return presetName;
-    }
-  }
-
-  return 'Custom/Other';
-};
+const DEFAULT_TARGET_SGPA = 9;
+const DEFAULT_PRESET_NAME = 'Physics Cycle';
+const SCORE_FIELDS = ['isa1', 'isa2', 'assignment', 'lab', 'esa'];
 
 export default function PES_Universal_Calculator() {
-  // --- GA Refs ---
-  const markTrackTimersRef = useRef({});
-  const lastTrackedSgpaRef = useRef(null);
+  const reportedPesuPresets = useRef(new Set());
+  const reportedDefaultPreset = useRef(false);
+  const targetSgpaEditTab = useRef(null);
   const MotionDiv = motion.div;
 
   // --- Theme State ---
@@ -206,10 +181,37 @@ export default function PES_Universal_Calculator() {
   });
   const [lastSynced, setLastSynced] = useState(() => readFreshPESUStorage('pesu_last_synced') || '');
   const pesuSync = usePesuPortalSync({ hasProfile: !!pesuProfile, setLastSynced, setPortalData });
+  const activePresetName = useMemo(
+    () => getCalculatorPresetName(subjects, pesuProfile, portalData),
+    [subjects, pesuProfile, portalData]
+  );
+
+  const trackPresetLoad = (presetName, source, subjectCount) => {
+    if (presetName === DEFAULT_PRESET_NAME) reportedDefaultPreset.current = true;
+    trackEvent('preset_load', {
+      preset_name: presetName,
+      preset_source: source,
+      subject_count: subjectCount,
+    });
+  };
 
   useEffect(() => {
     if (!isPESUCacheFresh()) clearPESUStorage();
   }, []);
+
+  useEffect(() => {
+    if (!pesuProfile) {
+      reportedPesuPresets.current.clear();
+      return;
+    }
+    if (pesuSync.portalStatus !== 'success' || !portalData) return;
+
+    const params = getPesuPresetAnalytics(pesuProfile, portalData);
+    const key = JSON.stringify(params);
+    if (reportedPesuPresets.current.has(key)) return;
+    reportedPesuPresets.current.add(key);
+    trackEvent('pesu_preset', params);
+  }, [pesuProfile, pesuSync.portalStatus, portalData]);
 
   // --- UI State ---
   const [theme, setTheme] = useState(() => (
@@ -278,7 +280,7 @@ export default function PES_Universal_Calculator() {
   const [targetSgpa, setTargetSgpa] = useState(() => {
     const saved = localStorage.getItem('pes_reverse_target_sgpa');
     const target = Number(saved);
-    return saved === '' ? '' : saved != null && Number.isFinite(target) ? Math.min(10, Math.max(0, target)) : 9;
+    return saved === '' ? '' : saved != null && Number.isFinite(target) ? Math.min(10, Math.max(0, target)) : DEFAULT_TARGET_SGPA;
   });
   const [subjectView, setSubjectView] = useState('marks');
   const [expandedSubject, setExpandedSubject] = useState(null);
@@ -290,6 +292,11 @@ export default function PES_Universal_Calculator() {
     const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
     return validTabs.includes(hash) ? hash : 'subjects';
   });
+
+  const updateTargetSgpa = (value) => {
+    targetSgpaEditTab.current = activeTab;
+    setTargetSgpa(value);
+  };
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -520,7 +527,7 @@ export default function PES_Universal_Calculator() {
   // Turn a create/rebuild item from the results plan into a calculator subject
   // (fresh id + name + structural def from the course-code credit rule) plus its
   // marks in the calculator's shape, with the portal's imported scores overlaid.
-  const buildImportedSubject = (item, id) => {
+  const buildImportedSubject = (item, id, presetName) => {
     const def = (item && item.subject) || {};
     const subject = {
       id,
@@ -538,6 +545,7 @@ export default function PES_Universal_Calculator() {
       labMax: def.labMax ?? 20,
       esaMax: def.esaMax ?? 100,
       ...(def.customConfig ? { customConfig: def.customConfig } : {}),
+      ...(presetName ? { pesuPresetName: presetName } : {}),
     };
     const subjectMarks = {
       isa1: '', isa1Max: subject.isa1Max,
@@ -551,7 +559,7 @@ export default function PES_Universal_Calculator() {
   };
 
   // Apply a confirmed results-import plan (from the PESU Academy tab) onto the
-  // Subjects tab. The payload is { mode, fills, creates }:
+  // Subjects tab. The payload is { mode, fills, creates, semester }:
   //   • mode 'merge'  — keep the current subjects; fill each fill's { calcId,
   //     fields } into existing marks, and APPEND any `creates` as brand-new
   //     subjects (used when the shown subjects already match a preset).
@@ -579,11 +587,12 @@ export default function PES_Universal_Calculator() {
 
     if (mode === 'rebuild') {
       if (creates.length === 0) return 0;
+      const presetName = getImportedPesuPreset(pesuProfile, plan.semester, creates);
       saveStateForUndo();
       const newSubjects = [];
       const newMarks = {};
       creates.forEach((item, i) => {
-        const { subject, subjectMarks } = buildImportedSubject(item, baseId + i);
+        const { subject, subjectMarks } = buildImportedSubject(item, baseId + i, presetName);
         newSubjects.push(subject);
         newMarks[subject.id] = subjectMarks;
       });
@@ -592,6 +601,7 @@ export default function PES_Universal_Calculator() {
       setLockedSubjects({});
       setShuffledResults(null);
       count = newSubjects.length;
+      trackPresetLoad(presetName ?? 'Custom/Other', 'pesu_import', count);
     } else {
       if (fills.length === 0 && creates.length === 0) return 0;
       saveStateForUndo();
@@ -655,13 +665,13 @@ export default function PES_Universal_Calculator() {
     localStorage.setItem('pes_reverse_locked_subjects', JSON.stringify(lockedSubjects));
   }, [lockedSubjects]);
 
-  const initialPresetNameRef = useRef(getCyclePresetName(subjects));
+  const initialPresetNameRef = useRef(activePresetName === DEFAULT_PRESET_NAME ? null : activePresetName);
   useEffect(() => {
     // Set GA user properties
-    const activePresetName = initialPresetNameRef.current;
+    const initialPresetName = initialPresetNameRef.current;
     setUserProperties({
       calculator_version: '2026_MAY_V4.5',
-      initial_cycle: activePresetName
+      ...(initialPresetName && { initial_cycle: initialPresetName })
     });
 
     // Track app environment (standalone PWA vs browser, online/offline status)
@@ -669,7 +679,7 @@ export default function PES_Universal_Calculator() {
     trackEvent('app_environment', {
       standalone: isStandalone,
       online_status: navigator.onLine,
-      preset_name: activePresetName
+      ...(initialPresetName && { preset_name: initialPresetName })
     });
   }, []);
 
@@ -697,11 +707,12 @@ export default function PES_Universal_Calculator() {
 
   // --- Google Analytics Target SGPA Tracking ---
   useEffect(() => {
-    if (targetSgpa !== 9.0 && targetSgpa !== '') {
+    const tab = targetSgpaEditTab.current;
+    if (tab && Number.isFinite(targetSgpa) && targetSgpa !== DEFAULT_TARGET_SGPA) {
       const timer = setTimeout(() => {
         trackEvent('target_sgpa_set', {
           target_sgpa: targetSgpa,
-          tab: 'analysis'
+          tab
         });
       }, 1000);
       return () => clearTimeout(timer);
@@ -781,34 +792,17 @@ export default function PES_Universal_Calculator() {
 
   // --- Mark & Subject Handlers ---
   const handleMarkChange = (id, field, value) => {
-    // Debounced GA4 mark entry tracking
     const subject = subjects.find(s => s.id === id);
-    const subjectName = subject ? subject.name : '';
-
-    const isScoreField = ['isa1', 'isa2', 'assignment', 'lab', 'esa'].includes(field);
-
-    if (isScoreField && value !== '') {
-      const isPresetSubject = presetSubjectNames.has(subjectName);
-      const trackedSubjectName = isPresetSubject ? subjectName : 'Custom/Other';
-
-      const timerKey = `${id}_${field}`;
-      if (markTrackTimersRef.current[timerKey]) {
-        clearTimeout(markTrackTimersRef.current[timerKey]);
-      }
-      markTrackTimersRef.current[timerKey] = setTimeout(() => {
-        trackEvent('mark_input', {
-          subject_name: trackedSubjectName,
-          component: field,
-          value: parseFloat(value)
-        });
-      }, 2000);
-    }
-
     const newValue = value === '' ? '' : Math.max(0, Number(value));
     if (newValue !== '' && !Number.isFinite(newValue)) return;
     setMarks(prev => ({
       ...prev, [id]: clampEnteredMarks(subject, { ...prev[id], [field]: newValue }),
     }));
+
+    if (!reportedDefaultPreset.current && activePresetName === DEFAULT_PRESET_NAME &&
+        subject && newValue !== '' && SCORE_FIELDS.includes(field)) {
+      trackPresetLoad(DEFAULT_PRESET_NAME, 'mark_entry', subjects.length);
+    }
   };
 
   const handleSubjectChange = (id, field, value) => {
@@ -888,10 +882,7 @@ export default function PES_Universal_Calculator() {
       setLockedSubjects({});
       setShuffledResults(null);
 
-      trackEvent('preset_load', {
-        preset_name: presetName,
-        subject_count: SemesterPresets[presetName].length
-      });
+      trackPresetLoad(presetName, 'selection', SemesterPresets[presetName].length);
     }
   };
 
@@ -1074,28 +1065,6 @@ export default function PES_Universal_Calculator() {
 
     return totalCredits > 0 ? (weightedPoints / totalCredits).toFixed(2) : '0';
   }, [subjects, getSubjectMetrics, getGradePoint]);
-
-  useEffect(() => {
-    const allComplete = subjects.every(sub => isSubjectMarksComplete(sub, marks[sub.id]));
-    if (allComplete && lastTrackedSgpaRef.current !== sgpa) {
-      lastTrackedSgpaRef.current = sgpa;
-
-      const getSGPABucket = (val) => {
-        const num = parseFloat(val);
-        if (isNaN(num)) return 'none';
-        if (num >= 9.0) return '9.0 - 10.0';
-        if (num >= 8.0) return '8.0 - 8.99';
-        if (num >= 7.0) return '7.0 - 7.99';
-        return 'below_7.0';
-      };
-
-      trackEvent('calculation_summary', {
-        sgpa_bucket: getSGPABucket(sgpa),
-        subject_count: subjects.length,
-        preset_name: getCyclePresetName(subjects)
-      });
-    }
-  }, [marks, sgpa, subjects]);
 
   // --- Analysis Calculations ---
   const calculateAnalysis = () => {
@@ -1695,7 +1664,7 @@ export default function PES_Universal_Calculator() {
     return dist;
   }, [subjects, marks, getSubjectMetrics, getGradeInfo]);
 
-  const startedCount = subjects.filter(sub => ['isa1', 'isa2', 'assignment', 'lab', 'esa']
+  const startedCount = subjects.filter(sub => SCORE_FIELDS
     .some(field => marks[sub.id]?.[field] != null && marks[sub.id][field] !== '')).length;
 
   // --- Theme classes ---
@@ -1780,7 +1749,7 @@ export default function PES_Universal_Calculator() {
         {/* ==================== SUBJECTS TAB ==================== */}
         {activeTab === 'subjects' && (
           <SubjectsTab
-            setTargetSgpa={setTargetSgpa}
+            setTargetSgpa={updateTargetSgpa}
             view={subjectView}
             setView={setSubjectView}
             subjects={subjects}
@@ -1803,7 +1772,7 @@ export default function PES_Universal_Calculator() {
             GradeMap={GradeMap}
             GradingSchemes={GradingSchemes}
             metrics={metrics}
-            semesterName={getCyclePresetName(subjects)}
+            semesterName={activePresetName}
             sgpaRange={sgpaRange}
             startedCount={startedCount}
             gradeDistribution={gradeDistribution}
@@ -1847,7 +1816,7 @@ export default function PES_Universal_Calculator() {
             onOpenMark={openMarkInput}
             themeClasses={themeClasses}
             targetSgpa={targetSgpa}
-            setTargetSgpa={setTargetSgpa}
+            setTargetSgpa={updateTargetSgpa}
             sgpaRange={sgpaRange}
             sgpa={sgpa}
             metrics={metrics}
@@ -1878,7 +1847,7 @@ export default function PES_Universal_Calculator() {
             lockedSubjects={lockedSubjects}
             setLockedSubjects={setLockedSubjects}
             reverseTargetSgpa={targetSgpa}
-            setReverseTargetSgpa={setTargetSgpa}
+            setReverseTargetSgpa={updateTargetSgpa}
             reverseEsaMode={reverseEsaMode}
             setReverseEsaMode={setReverseEsaMode}
             shuffledResults={shuffledResults}
