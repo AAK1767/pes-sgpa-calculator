@@ -156,7 +156,7 @@ function confidenceOf(score) {
 
 const RE_ISA1 = /^isa[\s-]*0*1$/i;
 const RE_ISA2 = /^isa[\s-]*0*2$/i;
-const RE_ASSIGNMENT = /^assignment/i;
+const RE_ASSIGNMENT = /^(?:assignment|cie[\s-]*spark)\b/i;
 const RE_MATLAB = /^matlab\b/i;
 const RE_ESA = /^esa$/i;
 // Rows that are totals/derived or header stats — never importable inputs.

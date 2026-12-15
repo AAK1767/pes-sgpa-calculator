@@ -1,5 +1,5 @@
 import { GradeMap } from "../constants/presets";
-import { getGradePoint, getSubjectMetrics, markMaximum } from "./calculations";
+import { getGradePoint, getSubjectMetrics, markMaximum, safeCeil } from "./calculations";
 
 export const getSmartSuggestions = (subjects, marks, targetSgpa) => {
   const totalCredits = subjects.reduce((acc, s) => acc + s.credits, 0);
@@ -64,12 +64,12 @@ export const getSmartSuggestions = (subjects, marks, targetSgpa) => {
         // Calculate target rounded ESA sum
         const targetSum =
           sub.totalWeight > 0
-            ? Math.ceil(((nextGrade.min - 1 + 0.000001) * sub.totalWeight) / 100)
+            ? safeCeil(((nextGrade.min - 1 + 0.000001) * sub.totalWeight) / 100)
             : 0;
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let esaNeeded = 0;
         if (targetEsaRounded > 0) {
-          esaNeeded = Math.ceil(
+          esaNeeded = safeCeil(
             ((targetEsaRounded - 1 + 0.000001) * sub.esaMax) / 50,
           );
         }

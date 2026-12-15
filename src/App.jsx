@@ -27,7 +27,7 @@ import {
 } from './constants/presets';
 
 import {
-  markMaximum, clampEnteredMarks,
+  markMaximum, clampEnteredMarks, safeCeil,
   getSubjectMetrics as getSubjectMetricsPure,
   getFinalIsaSummary as getFinalIsaSummaryPure,
   getGradePoint as getGradePointPure,
@@ -1181,10 +1181,10 @@ export default function PES_Universal_Calculator() {
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
         const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = Math.ceil(esaScaled);
+        const esaRounded = safeCeil(esaScaled);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
-        const totalScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+        const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
         const gradeInfo = getGradeInfo(Math.min(100, totalScore), sub);
 
         return {
@@ -1205,7 +1205,7 @@ export default function PES_Universal_Calculator() {
       // Handle Unlocked
       // Calculate grade with 0 ESA using PROJECTED internals
       const sumRounded = effectiveCieRounded + effectiveLabRounded;
-      const zeroEsaScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+      const zeroEsaScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
       const startGradeInfo = getGradeInfo(zeroEsaScore, sub);
 
       return {
@@ -1240,11 +1240,11 @@ export default function PES_Universal_Calculator() {
         if (!nextGrade) return;
 
         // Calculate Cost using new rounding logic
-        const targetSum = sub.totalWeight > 0 ? Math.ceil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
+        const targetSum = sub.totalWeight > 0 ? safeCeil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = Math.ceil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
         }
 
         if (requiredEsa > sub.esaMax) return;
@@ -1329,10 +1329,10 @@ export default function PES_Universal_Calculator() {
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
         const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = Math.ceil(esaScaled);
+        const esaRounded = safeCeil(esaScaled);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
-        const totalScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+        const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
         const gradeInfo = getGradeInfo(totalScore);
 
         return {
@@ -1350,7 +1350,7 @@ export default function PES_Universal_Calculator() {
 
       // Unlocked starts at 0 ESA
       const sumRounded = effectiveCieRounded + effectiveLabRounded;
-      const zeroEsaScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+      const zeroEsaScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
       const startGradeInfo = getGradeInfo(zeroEsaScore);
 
       return {
@@ -1384,11 +1384,11 @@ export default function PES_Universal_Calculator() {
         const nextGrade = activeMap.slice().reverse().find(g => g.gp > sub.currentGP);
         if (!nextGrade) return;
 
-        const targetSum = sub.totalWeight > 0 ? Math.ceil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
+        const targetSum = sub.totalWeight > 0 ? safeCeil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = Math.ceil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
         }
 
         if (requiredEsa > sub.esaMax) return;
@@ -1463,10 +1463,10 @@ export default function PES_Universal_Calculator() {
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
         const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = Math.ceil(esaScaled);
+        const esaRounded = safeCeil(esaScaled);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
-        const totalScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+        const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
         const gradeInfo = getGradeInfo(totalScore);
 
         return {
@@ -1483,7 +1483,7 @@ export default function PES_Universal_Calculator() {
       }
 
       const sumRounded = effectiveCieRounded + effectiveLabRounded;
-      const zeroEsaScore = totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+      const zeroEsaScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
       const startGradeInfo = getGradeInfo(zeroEsaScore);
 
       return {
@@ -1517,11 +1517,11 @@ export default function PES_Universal_Calculator() {
         const nextGrade = activeMap.slice().reverse().find(g => g.gp > sub.currentGP);
         if (!nextGrade) return;
 
-        const targetSum = sub.totalWeight > 0 ? Math.ceil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
+        const targetSum = sub.totalWeight > 0 ? safeCeil((nextGrade.min - 1 + 0.000001) * sub.totalWeight / 100) : 0;
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = Math.ceil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
         }
 
         if (requiredEsa > sub.esaMax) return;

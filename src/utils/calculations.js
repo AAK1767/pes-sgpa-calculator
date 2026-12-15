@@ -2,6 +2,9 @@ import { GradeMap } from "../constants/presets";
 
 // --- Pure Mathematical/Calculation Helpers ---
 
+// Ceil that ignores floating-point noise (e.g. 28.000000000000004 -> 28)
+export const safeCeil = (x) => Math.ceil(Math.round(x * 1e6) / 1e6);
+
 const defaultMaximum = { isa1: 40, isa2: 40, assignment: 10, lab: 20, esa: 100 };
 
 export function markMaximum(subject, entry, field) {
@@ -87,20 +90,20 @@ export const getSubjectMetrics = (subject, marks) => {
 
   // Scaling to standard components: CIE to 50, Lab to standalone (e.g. 20), ESA to 50
   let cieScaled = cieWeight > 0 ? (cieRaw / cieWeight) * 50 : 0;
-  let cieRounded = Math.ceil(cieScaled);
+  let cieRounded = safeCeil(cieScaled);
 
   let labScaled = labRaw; // Standalone, stays out of its labWeight (typically 20)
-  let labRounded = Math.ceil(labScaled);
+  let labRounded = safeCeil(labScaled);
 
   let esaScaled = esaWeight > 0 ? (esaRaw / esaWeight) * 50 : 0;
-  let esaRounded = Math.ceil(esaScaled);
+  let esaRounded = safeCeil(esaScaled);
 
   let sumRounded = cieRounded + labRounded + esaRounded;
   let sumUnrounded = cieScaled + labScaled + esaScaled;
 
   // Standard Final Score (based on actual entered marks only)
   let finalScore =
-    totalWeight > 0 ? Math.ceil((sumRounded / totalWeight) * 100) : 0;
+    totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
   let unroundedScore = totalWeight > 0 ? (sumUnrounded / totalWeight) * 100 : 0;
   let rawScore = sumUnrounded;
 
@@ -216,19 +219,19 @@ export const getSubjectMetrics = (subject, marks) => {
     // Scaled and Rounded for Momentum
     let projectedCieScaled =
       cieWeight > 0 ? (projectedCieRaw / cieWeight) * 50 : 0;
-    let projectedCieRounded = Math.ceil(projectedCieScaled);
+    let projectedCieRounded = safeCeil(projectedCieScaled);
 
     let projectedLabScaled = projectedLabRaw;
-    let projectedLabRounded = Math.ceil(projectedLabScaled);
+    let projectedLabRounded = safeCeil(projectedLabScaled);
 
     let momentumEsaScaled = esaWeight > 0 ? (momentumESA / esaWeight) * 50 : 0;
-    let momentumEsaRounded = Math.ceil(momentumEsaScaled);
+    let momentumEsaRounded = safeCeil(momentumEsaScaled);
 
     let momentumSumRounded =
       projectedCieRounded + projectedLabRounded + momentumEsaRounded;
 
     momentumScore =
-      totalWeight > 0 ? Math.ceil((momentumSumRounded / totalWeight) * 100) : 0;
+      totalWeight > 0 ? safeCeil((momentumSumRounded / totalWeight) * 100) : 0;
 
     projectedInternals = projectedCieRaw + projectedLabRaw;
   } else {
@@ -265,13 +268,13 @@ export const getSubjectMetrics = (subject, marks) => {
         : 0,
     projectedCieRounded:
       hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? Math.ceil((projectedCieRaw / (cieWeight || 1)) * 50)
+        ? safeCeil((projectedCieRaw / (cieWeight || 1)) * 50)
         : 0,
     projectedLabScaled:
       hasIsa1 || hasIsa2 || hasAssignment || hasLab ? projectedLabRaw : 0,
     projectedLabRounded:
       hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? Math.ceil(projectedLabRaw)
+        ? safeCeil(projectedLabRaw)
         : 0,
     momentumEsaScaled:
       hasIsa1 || hasIsa2 || hasAssignment || hasLab
@@ -281,7 +284,7 @@ export const getSubjectMetrics = (subject, marks) => {
         : 0,
     momentumEsaRounded:
       hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? Math.ceil(
+        ? safeCeil(
             ((hasEsa ? esaRaw : esaWeight * overallInternalRatio) /
               (esaWeight || 1)) *
               50,
@@ -451,7 +454,7 @@ export const getRequiredESAForGrade = (
         (momentumIsa2Marks / isa2Max) * isa2Weight +
         assignComponent;
       let cieScaled = cieWeight > 0 ? (cieRaw / cieWeight) * 50 : 0;
-      effectiveCieRounded = Math.ceil(cieScaled);
+      effectiveCieRounded = safeCeil(cieScaled);
     }
   }
 
@@ -462,7 +465,7 @@ export const getRequiredESAForGrade = (
   const maxPossibleRoundedSum = internalsRoundedSum + 50;
   const maxPossibleScore =
     totalWeight > 0
-      ? Math.ceil((maxPossibleRoundedSum / totalWeight) * 100)
+      ? safeCeil((maxPossibleRoundedSum / totalWeight) * 100)
       : 0;
 
   if (maxPossibleScore < targetScore) {
@@ -471,24 +474,24 @@ export const getRequiredESAForGrade = (
 
   const targetEsaRounded =
     totalWeight > 0
-      ? Math.ceil(((targetScore - 1 + 0.000001) * totalWeight) / 100) -
+      ? safeCeil(((targetScore - 1 + 0.000001) * totalWeight) / 100) -
         internalsRoundedSum
       : 0;
 
   if (withSafetyMargin) {
     const targetEsaSafe =
       totalWeight > 0
-        ? Math.ceil((targetScore * totalWeight) / 100) - internalsRoundedSum
+        ? safeCeil((targetScore * totalWeight) / 100) - internalsRoundedSum
         : 0;
 
     let safeEsa = 0;
     if (targetEsaSafe > 0) {
-      safeEsa = Math.ceil((targetEsaSafe / 50) * esaMax);
+      safeEsa = safeCeil((targetEsaSafe / 50) * esaMax);
     }
 
     let minEsaMarks = 0;
     if (targetEsaRounded > 0) {
-      minEsaMarks = Math.ceil(
+      minEsaMarks = safeCeil(
         ((targetEsaRounded - 1 + 0.000001) * esaMax) / 50,
       );
     }
@@ -511,7 +514,7 @@ export const getRequiredESAForGrade = (
     };
   } else {
     if (targetEsaRounded <= 0) return 0;
-    const minRequiredEsaMarks = Math.ceil(
+    const minRequiredEsaMarks = safeCeil(
       ((targetEsaRounded - 1 + 0.000001) * esaMax) / 50,
     );
     if (minRequiredEsaMarks > esaMax) return null;
@@ -598,18 +601,18 @@ export const getRequiredISA2ForGrade = (
           ? labWeight
           : 0;
   }
-  const labRounded = Math.ceil(labComponent);
+  const labRounded = safeCeil(labComponent);
 
   const esaVal = parseFloat(m.esa);
   const esaMax = parseFloat(markMaximum(subject, m, "esa"));
   const esaComponent = hasEsa && esaMax > 0 ? (esaVal / esaMax) * esaWeight : 0;
   const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-  const esaRounded = Math.ceil(esaScaled);
+  const esaRounded = safeCeil(esaScaled);
 
   // Target total rounded sum out of totalWeight
   const targetCieRounded =
     totalWeight > 0
-      ? Math.ceil(((parsedTarget - 1 + 0.000001) * totalWeight) / 100) -
+      ? safeCeil(((parsedTarget - 1 + 0.000001) * totalWeight) / 100) -
         labRounded -
         esaRounded
       : 0;
@@ -623,7 +626,7 @@ export const getRequiredISA2ForGrade = (
 
   if (requiredIsa2Component <= 0) return { needed: 0, max: isa2Max };
 
-  const requiredIsa2Marks = Math.ceil(
+  const requiredIsa2Marks = safeCeil(
     (requiredIsa2Component / isa2Weight) * isa2Max,
   );
   if (requiredIsa2Marks > isa2Max) return { needed: null, max: isa2Max };

@@ -101,6 +101,17 @@ describe("extractMarkFields", () => {
     expect(fields.lab).toBeUndefined(); // ESA never becomes a number
   });
 
+  it.each(["CIE Spark", "CIE-Spark"])("imports %s as the assignment component, not lab", (label) => {
+    const { fields, labParts } = extractMarkFields(
+      { components: [{ label, score: 8, max: 10 }] },
+      { hasLab: true },
+    );
+
+    expect(fields).toMatchObject({ assignment: "8", assignmentMax: 10 });
+    expect(fields.lab).toBeUndefined();
+    expect(labParts).toEqual([]);
+  });
+
   it("folds MATLAB 1/2 into assignment scaled to 10 marks", () => {
     const { fields, labParts, review } = extractMarkFields(finalEee, { hasLab: true });
     expect(fields.isa1).toBe("28");

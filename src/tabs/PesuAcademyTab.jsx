@@ -335,6 +335,11 @@ export default function PesuAcademyTab({
                     {isSyncing ? 'Refreshing…' : 'Refresh'}
                   </button>
                 )}
+                {!needsSignIn && (
+                  <span className="max-w-48 text-xs leading-snug text-ink-3">
+                    If it still doesn&apos;t update, sign out and back in.
+                  </span>
+                )}
                 <button type="button" onClick={handleLogout} disabled={isSigningIn || isSigningOut} className="btn btn-secondary btn-sm">
                   <LogOut className="h-3.5 w-3.5" /> {isSigningOut ? 'Signing out…' : 'Sign out'}
                 </button>

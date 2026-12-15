@@ -57,11 +57,18 @@ describe("calculations utilities", () => {
     };
 
     expect(getSubjectMetrics(subject, marks)).toMatchObject({
-      finalScore: 66,
+      finalScore: 65,
       unroundedScore: 65,
       rawScore: 78,
       totalWeight: 120,
     });
+  });
+
+  it("does not ceil an exact CIE of 28 up to 29 (floating-point regression)", () => {
+    const subject = buildSubject();
+    const marks = { 1: { isa1: "19", isa2: "21", assignment: "8", lab: "15", esa: "" } };
+
+    expect(getSubjectMetrics(subject, marks)).toMatchObject({ cieRounded: 28 });
   });
 
   it.each(["CSE Sem 3", "AIML Sem 3", "ECE Sem 3"])(
