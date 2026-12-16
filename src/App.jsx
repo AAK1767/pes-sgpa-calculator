@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { motion } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { changeWeight, restoreWeights, withSeWeights } from './utils/subjectWeights';
 import SubjectsTab from './tabs/SubjectsTab';
 import AnalysisTab from './tabs/AnalysisTab';
 import ReverseTab from './tabs/ReverseTab';
@@ -18,6 +19,7 @@ import { ToffeeModal, FeedbackModal } from './components/SupportModals';
 import { NAV_ITEMS } from './constants/navigation';
 
 import {
+  seWeights,
   ChemistryCycleDefaults,
   PhysicsCycleDefaults,
   GenericCycleDefaults,
@@ -67,7 +69,7 @@ export default function PES_Universal_Calculator() {
 
   // --- Theme State ---
 
-  const [subjects, setSubjects] = useState(() => {
+  const [initialData] = useState(() => {
     // --- THE RESET LOGIC ---
     const CURRENT_VERSION = '2026_NOV_v6'; // Change this string whenever you want to nuke again
     const savedVersion = localStorage.getItem('pes_version');
@@ -86,52 +88,29 @@ export default function PES_Universal_Calculator() {
       // Save the new version so this doesn't happen on next reload
       localStorage.setItem('pes_version', CURRENT_VERSION);
 
-      return PhysicsCycleDefaults;
+      return { subjects: PhysicsCycleDefaults, marks: {} };
     }
-    // --- END RESET LOGIC ---
 
     const saved = localStorage.getItem('pes_subjects');
-    if (!saved) return PhysicsCycleDefaults;
-
-    const savedSubjects = JSON.parse(saved);
-    return savedSubjects.map((subject) => {
-      if (!CIE_L1_NAMES.has(subject?.name)) return subject;
-
-      const restoredSubject = subject.esaWeight == null
-        ? { ...subject, esaWeight: 50 }
-        : subject;
-      const isScaledCieL1 = subject.isa1Max === 20
-        && subject.isa2Max === 20
-        && subject.esaMax === 50;
-
-      return isScaledCieL1
-        ? { ...restoredSubject, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 }
-        : restoredSubject;
+    const savedSubjects = saved ? JSON.parse(saved) : PhysicsCycleDefaults;
+    const savedMarks = JSON.parse(localStorage.getItem('pes_marks') || '{}');
+    const restored = savedSubjects.map(savedSubject => {
+      let { subject, entry } = restoreWeights(savedSubject, savedMarks[savedSubject.id]);
+      if (CIE_L1_NAMES.has(subject.name)) {
+        subject = { ...subject, esaWeight: subject.esaWeight ?? 50 };
+        if (subject.isa1Max === 20 && subject.isa2Max === 20 && subject.esaMax === 50) {
+          const maxima = { isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 };
+          subject = { ...subject, ...maxima };
+          if (entry) entry = { ...entry, ...maxima };
+        }
+      }
+      if (entry) savedMarks[subject.id] = clampEnteredMarks(subject, entry);
+      return subject;
     });
+    return { subjects: restored, marks: savedMarks };
   });
-
-  const [marks, setMarks] = useState(() => {
-    const saved = localStorage.getItem('pes_marks');
-    if (!saved) return {};
-
-    const savedSubjects = JSON.parse(localStorage.getItem('pes_subjects') || '[]');
-    const scaledCieL1Ids = new Set(
-      savedSubjects
-        .filter((subject) => CIE_L1_NAMES.has(subject?.name)
-          && subject.isa1Max === 20
-          && subject.isa2Max === 20
-          && subject.esaMax === 50)
-        .map((subject) => String(subject.id))
-    );
-
-    const savedMarks = JSON.parse(saved);
-    return Object.fromEntries(Object.entries(savedMarks).map(([id, entry]) => {
-      const migrated = scaledCieL1Ids.has(String(id))
-        ? { ...entry, isa1Max: 45, isa2Max: 45, assignmentMax: 10, esaMax: 75 } : entry;
-      const subject = subjects.find(sub => String(sub.id) === id);
-      return [id, subject ? clampEnteredMarks(subject, migrated) : migrated];
-    }));
-  });
+  const [subjects, setSubjects] = useState(initialData.subjects);
+  const [marks, setMarks] = useState(initialData.marks);
 
 
 
@@ -555,7 +534,8 @@ export default function PES_Universal_Calculator() {
       esa: '', esaMax: subject.esaMax,
       ...(item && item.fields ? item.fields : {}),
     };
-    return { subject, subjectMarks };
+    const restored = restoreWeights(subject, subjectMarks);
+    return { subject: restored.subject, subjectMarks: restored.entry };
   };
 
   // Apply a confirmed results-import plan (from the PESU Academy tab) onto the
@@ -810,26 +790,33 @@ export default function PES_Universal_Calculator() {
     setSubjects(prev => prev.map(sub => sub.id === id ? { ...sub, [field]: value } : sub));
   };
 
-  const toggleLab = (id) => {
+  const applySeWeights = (id) => {
     saveStateForUndo();
-    setSubjects(prev => prev.map(sub => {
-      if (sub.id === id) {
-        const newHasLab = !sub.hasLab;
-        let newLabWeight = newHasLab ? 20 : 0;
-        return { ...sub, hasLab: newHasLab, labWeight: newLabWeight };
-      }
-      return sub;
-    }));
+    setSubjects(prev => prev.map(sub => sub.id === id ? withSeWeights(sub) : sub));
+    // Keep a larger raw scale if switching to /40 would truncate a saved score.
+    const subject = subjects.find(sub => sub.id === id);
+    setMarks(prev => {
+      const entry = prev[id];
+      const assignmentMax = entry?.assignment > seWeights.assignmentMax
+        ? markMaximum(subject, entry, 'assignment')
+        : seWeights.assignmentMax;
+      return { ...prev, [id]: { ...entry, assignmentMax } };
+    });
   };
 
-  const toggleAssignment = (id) => {
+  const handleWeightChange = (id, key, value) => {
     saveStateForUndo();
+    setSubjects(prev => prev.map(sub => sub.id === id ? changeWeight(sub, key, value) : sub));
+  };
+
+  const toggleComponent = (id, key) => {
+    saveStateForUndo();
+    const flag = key === 'lab' ? 'hasLab' : 'hasAssignment';
     setSubjects(prev => prev.map(sub => {
-      if (sub.id === id) {
-        const newHasAssign = !sub.hasAssignment;
-        return { ...sub, hasAssignment: newHasAssign, assignmentWeight: newHasAssign ? 10 : 0 };
-      }
-      return sub;
+      if (sub.id !== id) return sub;
+      const enabled = !sub[flag];
+      const weight = enabled ? (key === 'lab' ? 20 : 10) : 0;
+      return { ...changeWeight(sub, key, weight), [flag]: enabled };
     }));
   };
 
@@ -973,10 +960,12 @@ export default function PES_Universal_Calculator() {
       return;
     }
 
-    const restoredSubjects = backup.subjects.map(normalizeSubject);
-    const restoredMarks = Object.fromEntries(restoredSubjects
-      .filter(sub => isRecord(backup.marks?.[sub.id]))
-      .map(sub => [sub.id, clampEnteredMarks(sub, backup.marks[sub.id])]));
+    const restoredMarks = {};
+    const restoredSubjects = backup.subjects.map(normalizeSubject).map(sub => {
+      const { subject, entry } = restoreWeights(sub, backup.marks?.[sub.id]);
+      if (isRecord(entry)) restoredMarks[sub.id] = clampEnteredMarks(subject, entry);
+      return subject;
+    });
 
     if (backup.settings) {
       if (!window.confirm('Restore the subjects, marks and saved settings from this backup? The page will reload.')) return;
@@ -1180,8 +1169,7 @@ export default function PES_Universal_Calculator() {
 
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
-        const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = safeCeil(esaScaled);
+        const esaRounded = safeCeil(esaComponent);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
         const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
@@ -1244,7 +1232,7 @@ export default function PES_Universal_Calculator() {
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / sub.esaWeight);
         }
 
         if (requiredEsa > sub.esaMax) return;
@@ -1328,8 +1316,7 @@ export default function PES_Universal_Calculator() {
 
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
-        const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = safeCeil(esaScaled);
+        const esaRounded = safeCeil(esaComponent);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
         const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
@@ -1388,7 +1375,7 @@ export default function PES_Universal_Calculator() {
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / sub.esaWeight);
         }
 
         if (requiredEsa > sub.esaMax) return;
@@ -1462,8 +1449,7 @@ export default function PES_Universal_Calculator() {
 
       if (isLocked) {
         const esaComponent = (effectiveEsa / esaMax) * esaWeight;
-        const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-        const esaRounded = safeCeil(esaScaled);
+        const esaRounded = safeCeil(esaComponent);
 
         const sumRounded = effectiveCieRounded + effectiveLabRounded + esaRounded;
         const totalScore = totalWeight > 0 ? safeCeil((sumRounded / totalWeight) * 100) : 0;
@@ -1521,7 +1507,7 @@ export default function PES_Universal_Calculator() {
         const targetEsaRounded = targetSum - (sub.cieRounded + sub.labRounded);
         let requiredEsa = 0;
         if (targetEsaRounded > 0) {
-          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / 50);
+          requiredEsa = safeCeil((targetEsaRounded - 1 + 0.000001) * sub.esaMax / sub.esaWeight);
         }
 
         if (requiredEsa > sub.esaMax) return;
@@ -1586,9 +1572,9 @@ export default function PES_Universal_Calculator() {
       const internalMarks = { [sub.id]: { ...entry, esa: 0 } };
       const gradeRequirements = activeMap.slice(0, -1).map(g => {
         const result = getRequiredESAForGrade(sub, g.min, true, { useMomentumInternals: true });
-        const isa2Info = g.min <= 50 ? getRequiredISA2ForGradePure(
+        const isa2Info = getRequiredISA2ForGradePure(
           sub, g.min, { assumeFullForEmptyInternals: true }, internalMarks,
-        ) : null;
+        );
 
         return {
           grade: g.grade,
@@ -1782,9 +1768,10 @@ export default function PES_Universal_Calculator() {
             getGradeInfo={getGradeInfo}
             getFinalIsaSummary={getFinalIsaSummary}
             handleMarkChange={handleMarkChange}
+            applySeWeights={applySeWeights}
             handleSubjectChange={handleSubjectChange}
-            toggleAssignment={toggleAssignment}
-            toggleLab={toggleLab}
+            handleWeightChange={handleWeightChange}
+            toggleComponent={toggleComponent}
             removeSubject={removeSubject}
             addNewSubject={addNewSubject}
             setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}

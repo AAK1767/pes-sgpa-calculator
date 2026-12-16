@@ -85,7 +85,7 @@ export default function GuideTab({ setShowToffeeModal }) {
         <div className="panel">
           <Topic title="Subjects">
             <p>This is where you enter marks. Each subject has settings tucked inside it.</p>
-            <p><strong className="font-medium text-ink">Weights and credits.</strong> Open a subject and choose &ldquo;Edit subject details&rdquo;. The default is 50/50 between internals and the ESA, but you can change it, and change the credits (for example 2 for a lab) so the SGPA stays accurate.</p>
+            <p><strong className="font-medium text-ink">Weights and credits.</strong> Open a subject and choose &ldquo;Edit subject details&rdquo;. For Software Engineering, select &ldquo;Use SE weights (60/40)&rdquo;. Each ISA counts for 10 marks, the assignment for 40 and the ESA for 40. You can also edit individual weights and credits.</p>
             <p><strong className="font-medium text-ink">Custom grade cutoffs.</strong> If a hard subject gets a lowered S cutoff of 85, set it under &ldquo;Adjust grade cutoffs&rdquo;. Every page (Analysis, SGPA goal) uses it.</p>
             <p><strong className="font-medium text-ink">Presets.</strong> &ldquo;Load a preset&rdquo; fills in the subjects for a cycle or branch so you don&apos;t type them.</p>
             <p><strong className="font-medium text-ink">Quick SGPA calculator.</strong> On Subjects, pick hypothetical grades to see your credit-weighted SGPA. Choose a subject to see the lowest passing grade that meets your target while your other grades stay fixed. Enter internal marks to see estimated ESA requirements.</p>

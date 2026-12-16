@@ -1,3 +1,8 @@
+export const seWeights = {
+  hasAssignment: true, hasLab: false, labWeight: 0,
+  isaWeight: 10, assignmentWeight: 40, assignmentMax: 40, esaWeight: 40,
+};
+
 // --- Default Data for Reset ---
 export const ChemistryCycleDefaults = [
   { id: 1, name: "Mathematics - I/II", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
@@ -47,7 +52,7 @@ export const CseSem4Defaults = [
 export const CseSem5Defaults = [
   { id: 1, name: "Database Management System", credits: 5, hasLab: true, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 20, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 2, name: "Machine Learning", credits: 5, hasLab: true, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 20, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
-  { id: 3, name: "Software Engineering", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
+  { id: 3, name: "Software Engineering", credits: 4, ...seWeights, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 4, name: "Elective I", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 5, name: "Elective II", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   {
@@ -267,7 +272,7 @@ export const AimlSem4Defaults = [
 export const AimlSem5Defaults = [
   { id: 1, name: "Database Management System", credits: 5, hasLab: true, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 20, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 2, name: "Machine Learning", credits: 5, hasLab: true, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 20, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
-  { id: 3, name: "Software Engineering", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
+  { id: 3, name: "Software Engineering", credits: 4, ...seWeights, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 4, name: "Elective I", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   { id: 5, name: "Elective II", credits: 4, hasLab: false, hasAssignment: true, isaWeight: 20, assignmentWeight: 10, labWeight: 0, esaWeight: 50, isa1Max: 40, isa2Max: 40, esaMax: 100 },
   {

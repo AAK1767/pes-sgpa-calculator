@@ -57,7 +57,9 @@ export const useCustomTemplate = ({ setSubjects, setExpandedSubject, saveStateFo
 
     // 1. Identify ESA (Final Exam) - Assumed to be the heaviest component
     const sortedByWeight = [...enabledComponents].sort((a, b) => b.weight - a.weight);
-    const finalComp = sortedByWeight[0];
+    // Assignment and exam can tie for the highest weight (e.g. SE).
+    const finalComp = enabledComponents.find(c => /^(esa|final exam)$/i.test(c.name.trim()))
+      ?? sortedByWeight[0];
 
     // 2. Identify Internals (The remaining components)
     const internalComps = enabledComponents.filter(c => c !== finalComp);
@@ -109,6 +111,7 @@ export const useCustomTemplate = ({ setSubjects, setExpandedSubject, saveStateFo
       id: Date.now(),
       name: customTemplate.name,
       credits: customTemplate.credits,
+      weightsEdited: true,
 
       // Control Visibility
       hasIsa1: !!slot1,

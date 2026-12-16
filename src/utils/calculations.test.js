@@ -30,6 +30,33 @@ const buildSubject = (overrides = {}) => ({
   ...overrides,
 });
 
+describe.each(["CSE Sem 5", "AIML Sem 5"])("%s Software Engineering", (preset) => {
+  const subject = SemesterPresets[preset].find(s => s.name === "Software Engineering");
+  const marks = { [subject.id]: { isa1: 32, isa2: 28, assignment: 35 } };
+
+  it("adds the two reduced ISAs and assignment out of 60, then ESA out of 40", () => {
+    expect(getFinalIsaSummary(subject, marks)).toEqual({
+      isa1: 8, isa2: 7, assignment: 35, total: 50, max: 60,
+    });
+    expect(getSubjectMetrics(subject, {
+      [subject.id]: { ...marks[subject.id], esa: 75 },
+    })).toMatchObject({ cieRounded: 50, esaRounded: 30, finalScore: 80, momentumScore: 80 });
+    expect(getSubjectMetrics(subject, marks)).toMatchObject({
+      projectedCieRounded: 50, momentumEsaRounded: 34, momentumScore: 84,
+    });
+  });
+
+  it("uses the configured split for targets and rounding", () => {
+    expect(getRequiredESAForGrade(subject, 80, true, {}, marks)).toEqual({
+      safe: 75, minimum: 73,
+    });
+    expect(getRequiredESAForGrade(subject, 91, true, {}, marks).safe).toBeNull();
+    expect(getRequiredISA2ForGrade(subject, 60, {}, {
+      [subject.id]: { isa1: 40, assignment: 40 },
+    })).toEqual({ needed: 37, max: 40 });
+  });
+});
+
 describe("calculations utilities", () => {
   it("returns the expected grade point for a score in the default grading map", () => {
     expect(getGradePoint(95)).toBe(10);

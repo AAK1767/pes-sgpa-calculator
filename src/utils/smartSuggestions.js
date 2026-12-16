@@ -70,7 +70,7 @@ export const getSmartSuggestions = (subjects, marks, targetSgpa) => {
         let esaNeeded = 0;
         if (targetEsaRounded > 0) {
           esaNeeded = safeCeil(
-            ((targetEsaRounded - 1 + 0.000001) * sub.esaMax) / 50,
+            ((targetEsaRounded - 1 + 0.000001) * sub.esaMax) / sub.esaWeight,
           );
         }
 

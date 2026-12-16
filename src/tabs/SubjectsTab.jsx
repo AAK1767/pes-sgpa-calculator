@@ -135,9 +135,10 @@ export default function SubjectsTab({
   getGradeInfo,
   getFinalIsaSummary,
   handleMarkChange,
+  applySeWeights,
   handleSubjectChange,
-  toggleAssignment,
-  toggleLab,
+  handleWeightChange,
+  toggleComponent,
   removeSubject,
   addNewSubject,
   setActiveTab,
@@ -354,7 +355,7 @@ export default function SubjectsTab({
             const isa1Display = formatIsaValue(finalIsa.isa1);
             const isa2Display = formatIsaValue(finalIsa.isa2);
             const assignmentDisplay = formatIsaValue(finalIsa.assignment);
-            const isaTotalDisplay = Math.ceil(finalIsa.total).toString();
+            const isaTotalDisplay = cieRounded.toString();
             const isaMaxDisplay = formatIsaValue(finalIsa.max);
             const isExpanded = expandedSubject === subject.id;
             const showMarks = isCards || isExpanded || marksOnlySubject === subject.id;
@@ -392,6 +393,9 @@ export default function SubjectsTab({
                 max: markMaximum(subject, m, 'esa'),
               },
             ].filter((s) => s.show);
+            const weightFields = subject.customConfig ? slots : slots
+              .filter(slot => slot.key !== 'isa2')
+              .map(slot => slot.key === 'isa1' ? { ...slot, label: 'Each ISA' } : slot);
             const enteredCount = slots.filter((s) => isFilled(m[s.key])).length;
             const complete = enteredCount === slots.length;
             const scoreDisplay = (
@@ -518,7 +522,7 @@ export default function SubjectsTab({
                     {/* Result summary */}
                     <div className="inset space-y-3 p-3 text-sm">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                        <span className="font-medium text-ink">Final ISA (out of 50)</span>
+                        <span className="font-medium text-ink">Final ISA (out of {isaMaxDisplay})</span>
                         <span className="num font-medium text-good">
                           {isaTotalDisplay}/{isaMaxDisplay}
                           <span className="ml-1 font-normal text-ink-3">(unrounded {formatIsaValue(finalIsa.total)})</span>
@@ -537,7 +541,7 @@ export default function SubjectsTab({
                               ({formatIsaValue(cieScaled)} + {formatIsaValue(esaScaled)}{hasLabComponent ? <> + {formatIsaValue(labScaled)}</> : ''}) / {totalWeight} &times; 100 ={' '}
                             </>
                           ) : (
-                            <>{formatIsaValue(cieScaled)} + {formatIsaValue(esaScaled)} = </>
+                            <>{formatIsaValue(cieScaled)} + {formatIsaValue(esaScaled)}{hasLabComponent ? <> + {formatIsaValue(labScaled)}</> : ''} = </>
                           )}
                           <span className="font-semibold text-good">{unroundedScore.toFixed(2)}</span>
                         </span>
@@ -558,16 +562,16 @@ export default function SubjectsTab({
                             <Row label={`${isa2Label} (reduced)`} value={isa2Display} />
                             {hasAssignmentComponent && <Row label={assignmentLabel} value={assignmentDisplay} />}
                             <div className="border-t border-line pt-1.5">
-                              <Row label="ISA total (unrounded)" value={`${formatIsaValue(cieScaled)} / 50`} />
-                              <Row label="ISA rounded up" value={`${cieRounded} / 50`} tone="good" />
+                              <Row label="ISA total (unrounded)" value={`${formatIsaValue(cieScaled)} / ${isaMaxDisplay}`} />
+                              <Row label="ISA rounded up" value={`${cieRounded} / ${isaMaxDisplay}`} tone="good" />
                             </div>
                           </div>
 
                           <div className="space-y-1.5">
                             <h4 className="font-medium text-ink">ESA and lab</h4>
                             <Row label="ESA raw score" value={m.esa !== '' && m.esa !== undefined ? `${m.esa} / ${m.esaMax || subject.esaMax || 100}` : '-'} />
-                            <Row label="ESA (unrounded)" value={`${formatIsaValue(esaScaled)} / 50`} />
-                            <Row label="ESA rounded up" value={`${esaRounded} / 50`} tone="good" />
+                            <Row label="ESA (unrounded)" value={`${formatIsaValue(esaScaled)} / ${subject.esaWeight}`} />
+                            <Row label="ESA rounded up" value={`${esaRounded} / ${subject.esaWeight}`} tone="good" />
                             {hasLabComponent && (
                               <div className="space-y-1.5 border-t border-line pt-1.5">
                                 <Row label="Lab raw score" value={m.lab !== '' && m.lab !== undefined ? `${m.lab} / ${m.labMax || 20}` : '-'} />
@@ -621,11 +625,11 @@ export default function SubjectsTab({
                           </div>
                           <div className="flex flex-wrap gap-5 pt-1">
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                              <input type="checkbox" checked={subject.hasAssignment} onChange={() => toggleAssignment(subject.id)} />
+                              <input type="checkbox" checked={subject.hasAssignment} onChange={() => toggleComponent(subject.id, 'assignment')} />
                               Has assignment
                             </label>
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                              <input type="checkbox" checked={subject.hasLab} onChange={() => toggleLab(subject.id)} />
+                              <input type="checkbox" checked={subject.hasLab} onChange={() => toggleComponent(subject.id, 'lab')} />
                               Has lab
                             </label>
                           </div>
@@ -633,28 +637,23 @@ export default function SubjectsTab({
 
                         <div className="space-y-4">
                           <div>
-                            <span className="label">Weights (%)</span>
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <span className="label">Final ISA {isaMaxDisplay} &middot; ESA {subject.esaWeight}</span>
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => applySeWeights(subject.id)}>
+                                Use SE weights (60/40){hasLabComponent ? ' and disable lab' : ''}
+                              </button>
+                            </div>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                              <div>
-                                <label className="mb-1 block text-xs text-ink-3" htmlFor={`isaw-${subject.id}`}>Each ISA</label>
-                                <input id={`isaw-${subject.id}`} type="number" value={subject.isaWeight} onChange={(e) => handleSubjectChange(subject.id, 'isaWeight', parseFloat(e.target.value) || 0)} className="input num" />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-xs text-ink-3" htmlFor={`esaw-${subject.id}`}>ESA</label>
-                                <input id={`esaw-${subject.id}`} type="number" value={subject.esaWeight} onChange={(e) => handleSubjectChange(subject.id, 'esaWeight', parseFloat(e.target.value) || 0)} className="input num" />
-                              </div>
-                              {subject.hasAssignment && (
-                                <div>
-                                  <label className="mb-1 block text-xs text-ink-3" htmlFor={`asw-${subject.id}`}>Assignment</label>
-                                  <input id={`asw-${subject.id}`} type="number" value={subject.assignmentWeight} onChange={(e) => handleSubjectChange(subject.id, 'assignmentWeight', parseFloat(e.target.value) || 0)} className="input num" />
-                                </div>
-                              )}
-                              {subject.hasLab && (
-                                <div>
-                                  <label className="mb-1 block text-xs text-ink-3" htmlFor={`labw-${subject.id}`}>Lab</label>
-                                  <input id={`labw-${subject.id}`} type="number" value={subject.labWeight} onChange={(e) => handleSubjectChange(subject.id, 'labWeight', parseFloat(e.target.value) || 0)} className="input num" />
-                                </div>
-                              )}
+                              {weightFields.map(({ key, label, weight }) => (
+                                <label key={key} className="min-w-0 text-xs text-ink-3">
+                                  <span className="mb-1 block break-words">{label}</span>
+                                  <input
+                                    type="number" min="0" step="any" value={weight}
+                                    onChange={e => handleWeightChange(subject.id, key, Math.max(0, Number(e.target.value) || 0))}
+                                    className="input num"
+                                  />
+                                </label>
+                              ))}
                             </div>
                           </div>
 

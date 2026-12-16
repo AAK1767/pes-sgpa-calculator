@@ -88,14 +88,14 @@ export const getSubjectMetrics = (subject, marks) => {
     esaWeight,
   );
 
-  // Scaling to standard components: CIE to 50, Lab to standalone (e.g. 20), ESA to 50
-  let cieScaled = cieWeight > 0 ? (cieRaw / cieWeight) * 50 : 0;
+  // Components already include their configured weights.
+  const cieScaled = cieRaw;
   let cieRounded = safeCeil(cieScaled);
 
   let labScaled = labRaw; // Standalone, stays out of its labWeight (typically 20)
   let labRounded = safeCeil(labScaled);
 
-  let esaScaled = esaWeight > 0 ? (esaRaw / esaWeight) * 50 : 0;
+  const esaScaled = esaRaw;
   let esaRounded = safeCeil(esaScaled);
 
   let sumRounded = cieRounded + labRounded + esaRounded;
@@ -108,7 +108,7 @@ export const getSubjectMetrics = (subject, marks) => {
   let rawScore = sumUnrounded;
 
   // 5. Momentum Logic - Project unfilled components
-  let momentumScore = 0;
+  let momentumEsaScaled = 0;
   let momentumIsa2Marks = null;
   let projectedInternals = cieRaw + labRaw;
 
@@ -213,30 +213,17 @@ export const getSubjectMetrics = (subject, marks) => {
     overallInternalRatio =
       filledInternalWeight > 0 ? filledInternalScore / filledInternalWeight : 0;
 
-    // Project ESA based on overall internal performance
-    let momentumESA = hasEsa ? esaRaw : esaWeight * overallInternalRatio;
-
-    // Scaled and Rounded for Momentum
-    let projectedCieScaled =
-      cieWeight > 0 ? (projectedCieRaw / cieWeight) * 50 : 0;
-    let projectedCieRounded = safeCeil(projectedCieScaled);
-
-    let projectedLabScaled = projectedLabRaw;
-    let projectedLabRounded = safeCeil(projectedLabScaled);
-
-    let momentumEsaScaled = esaWeight > 0 ? (momentumESA / esaWeight) * 50 : 0;
-    let momentumEsaRounded = safeCeil(momentumEsaScaled);
-
-    let momentumSumRounded =
-      projectedCieRounded + projectedLabRounded + momentumEsaRounded;
-
-    momentumScore =
-      totalWeight > 0 ? safeCeil((momentumSumRounded / totalWeight) * 100) : 0;
-
+    momentumEsaScaled = hasEsa ? esaRaw : esaWeight * overallInternalRatio;
     projectedInternals = projectedCieRaw + projectedLabRaw;
-  } else {
-    momentumScore = finalScore;
   }
+
+  const projectedCieRounded = safeCeil(projectedCieRaw);
+  const projectedLabRounded = safeCeil(projectedLabRaw);
+  const momentumEsaRounded = safeCeil(momentumEsaScaled);
+  const momentumSum = projectedCieRounded + projectedLabRounded + momentumEsaRounded;
+  const momentumScore = (hasIsa1 || hasIsa2 || hasAssignment || hasLab) && totalWeight > 0
+    ? safeCeil((momentumSum / totalWeight) * 100)
+    : finalScore;
 
   return {
     finalScore: Math.min(100, Math.max(0, finalScore)),
@@ -262,54 +249,19 @@ export const getSubjectMetrics = (subject, marks) => {
     labRounded,
     esaScaled,
     esaRounded,
-    projectedCieScaled:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? (projectedCieRaw / (cieWeight || 1)) * 50
-        : 0,
-    projectedCieRounded:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? safeCeil((projectedCieRaw / (cieWeight || 1)) * 50)
-        : 0,
-    projectedLabScaled:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab ? projectedLabRaw : 0,
-    projectedLabRounded:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? safeCeil(projectedLabRaw)
-        : 0,
-    momentumEsaScaled:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? ((hasEsa ? esaRaw : esaWeight * overallInternalRatio) /
-            (esaWeight || 1)) *
-          50
-        : 0,
-    momentumEsaRounded:
-      hasIsa1 || hasIsa2 || hasAssignment || hasLab
-        ? safeCeil(
-            ((hasEsa ? esaRaw : esaWeight * overallInternalRatio) /
-              (esaWeight || 1)) *
-              50,
-          )
-        : 0,
+    projectedCieScaled: projectedCieRaw,
+    projectedCieRounded,
+    projectedLabScaled: projectedLabRaw,
+    projectedLabRounded,
+    momentumEsaScaled,
+    momentumEsaRounded,
     momentumEsaMarks: hasEsa
       ? parseFloat(m.esa)
       : parseFloat(markMaximum(subject, m, "esa")) *
         (overallInternalRatio || 0),
-    momentumUnroundedScore:
-      totalWeight > 0
-        ? (((hasIsa1 || hasIsa2 || hasAssignment || hasLab
-            ? (projectedCieRaw / (cieWeight || 1)) * 50
-            : 0) +
-            (hasIsa1 || hasIsa2 || hasAssignment || hasLab
-              ? projectedLabRaw
-              : 0) +
-            (hasIsa1 || hasIsa2 || hasAssignment || hasLab
-              ? ((hasEsa ? esaRaw : esaWeight * overallInternalRatio) /
-                  (esaWeight || 1)) *
-                50
-              : 0)) /
-            totalWeight) *
-          100
-        : 0,
+    momentumUnroundedScore: totalWeight > 0
+      ? ((projectedInternals + momentumEsaScaled) / totalWeight) * 100
+      : 0,
   };
 };
 
@@ -353,14 +305,12 @@ export const getFinalIsaSummary = (subject, marks) => {
 
   const totalWeight =
     isa1Weight + isa2Weight + (hasAssignment ? assignmentWeight : 0);
-  const scale = totalWeight > 0 ? 50 / totalWeight : 0;
-
   return {
-    isa1: isa1 * scale,
-    isa2: isa2 * scale,
-    assignment: assignment * scale,
-    total: (isa1 + isa2 + assignment) * scale,
-    max: totalWeight > 0 ? 50 : 0,
+    isa1,
+    isa2,
+    assignment,
+    total: isa1 + isa2 + assignment,
+    max: totalWeight,
   };
 };
 
@@ -406,6 +356,7 @@ export const getRequiredESAForGrade = (
     hasIsa2,
     momentumIsa2Marks,
     totalWeight,
+    esaWeight,
   } = getSubjectMetrics(subject, marks);
 
   let effectiveCieRounded = cieRounded;
@@ -422,47 +373,16 @@ export const getRequiredESAForGrade = (
     subject.hasIsa2 !== false
   ) {
     const m = marks[subject.id] || {};
-    const isa2Max = parseFloat(markMaximum(subject, m, "isa2"));
-    if (!isNaN(isa2Max) && isa2Max > 0) {
-      const isa1Weight =
-        subject.customConfig?.weights?.isa1 ??
-        (subject.hasIsa1 !== false ? subject.isaWeight : 0);
-      const isa2Weight =
-        subject.customConfig?.weights?.isa2 ??
-        (subject.hasIsa2 !== false ? subject.isaWeight : 0);
-      const assignmentWeight =
-        subject.customConfig?.weights?.assignment ??
-        (subject.hasAssignment ? subject.assignmentWeight : 0);
-      let cieWeight = isa1Weight + isa2Weight + assignmentWeight;
-
-      const isa1Val = parseFloat(m.isa1);
-      const isa1Max = parseFloat(markMaximum(subject, m, "isa1"));
-      const isa1Component =
-        !isNaN(isa1Val) && isa1Max > 0 ? (isa1Val / isa1Max) * isa1Weight : 0;
-
-      const assignVal = parseFloat(m.assignment);
-      const assignMax = parseFloat(
-        markMaximum(subject, m, "assignment"),
-      );
-      const assignComponent =
-        subject.hasAssignment && !isNaN(assignVal) && assignMax > 0
-          ? (assignVal / assignMax) * assignmentWeight
-          : 0;
-
-      let cieRaw =
-        isa1Component +
-        (momentumIsa2Marks / isa2Max) * isa2Weight +
-        assignComponent;
-      let cieScaled = cieWeight > 0 ? (cieRaw / cieWeight) * 50 : 0;
-      effectiveCieRounded = safeCeil(cieScaled);
-    }
+    effectiveCieRounded = getSubjectMetrics(subject, {
+      [subject.id]: { ...m, isa2: momentumIsa2Marks },
+    }).cieRounded;
   }
 
   const esaMax = markMaximum(subject, marks[subject.id], "esa");
   const internalsRoundedSum = effectiveCieRounded + effectiveLabRounded;
 
   // Check if achievable
-  const maxPossibleRoundedSum = internalsRoundedSum + 50;
+  const maxPossibleRoundedSum = internalsRoundedSum + esaWeight;
   const maxPossibleScore =
     totalWeight > 0
       ? safeCeil((maxPossibleRoundedSum / totalWeight) * 100)
@@ -486,13 +406,13 @@ export const getRequiredESAForGrade = (
 
     let safeEsa = 0;
     if (targetEsaSafe > 0) {
-      safeEsa = safeCeil((targetEsaSafe / 50) * esaMax);
+      safeEsa = safeCeil((targetEsaSafe / esaWeight) * esaMax);
     }
 
     let minEsaMarks = 0;
     if (targetEsaRounded > 0) {
       minEsaMarks = safeCeil(
-        ((targetEsaRounded - 1 + 0.000001) * esaMax) / 50,
+        ((targetEsaRounded - 1 + 0.000001) * esaMax) / esaWeight,
       );
     }
 
@@ -515,7 +435,7 @@ export const getRequiredESAForGrade = (
   } else {
     if (targetEsaRounded <= 0) return 0;
     const minRequiredEsaMarks = safeCeil(
-      ((targetEsaRounded - 1 + 0.000001) * esaMax) / 50,
+      ((targetEsaRounded - 1 + 0.000001) * esaMax) / esaWeight,
     );
     if (minRequiredEsaMarks > esaMax) return null;
     return minRequiredEsaMarks;
@@ -606,10 +526,8 @@ export const getRequiredISA2ForGrade = (
   const esaVal = parseFloat(m.esa);
   const esaMax = parseFloat(markMaximum(subject, m, "esa"));
   const esaComponent = hasEsa && esaMax > 0 ? (esaVal / esaMax) * esaWeight : 0;
-  const esaScaled = esaWeight > 0 ? (esaComponent / esaWeight) * 50 : 0;
-  const esaRounded = safeCeil(esaScaled);
+  const esaRounded = safeCeil(esaComponent);
 
-  // Target total rounded sum out of totalWeight
   const targetCieRounded =
     totalWeight > 0
       ? safeCeil(((parsedTarget - 1 + 0.000001) * totalWeight) / 100) -
@@ -619,8 +537,7 @@ export const getRequiredISA2ForGrade = (
 
   if (targetCieRounded <= 0) return { needed: 0, max: isa2Max };
 
-  const cieWeight = isa1Weight + isa2Weight + assignmentWeight;
-  const requiredCieRaw = ((targetCieRounded - 1 + 0.000001) * cieWeight) / 50;
+  const requiredCieRaw = targetCieRounded - 1 + 0.000001;
   const requiredIsa2Component =
     requiredCieRaw - isa1Component - assignComponent;
 
