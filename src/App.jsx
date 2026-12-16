@@ -1924,7 +1924,7 @@ export default function PES_Universal_Calculator() {
             </p>
           )}
           <a className="mb-2 inline-block text-accent underline" href="/calculator-guide.html">Calculator formulas and examples</a>
-          <p>PES SGPA Calculator v1.0.0 · Made by AAK · © 2026</p>
+          <p>PES SGPA Calculator v1.1.0 · Made by AAK · © Dec 2026</p>
           <button
             type="button"
             onClick={() => setShowToffeeModal(true)}
