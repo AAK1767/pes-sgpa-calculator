@@ -18,6 +18,9 @@ it("upgrades saved SE defaults once without changing entered marks", () => {
   const saved = restoreWeights(legacy, { assignment: 9, assignmentMax: "10", esa: 80 });
   expect(saved.entry).toEqual({ assignment: 9, assignmentMax: 40, esa: 80 });
   expect(saved.subject).toMatchObject({ isaWeight: 10, assignmentWeight: 40, esaWeight: 40 });
+  expect(saved.subject.showSeUpdate).toBe(true);
+  const dismissed = { ...saved.subject, showSeUpdate: false };
+  expect(restoreWeights(dismissed, saved.entry).subject.showSeUpdate).toBe(false);
   expect(restoreWeights(saved.subject, saved.entry)).toEqual(saved);
   expect(restoreWeights({ ...legacy, name: "SE" }, { assignmentMax: 75 }).entry.assignmentMax).toBe(75);
 });

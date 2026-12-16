@@ -19,9 +19,13 @@ export default async function handler(req, res) {
   recentAttempts.push(now);
   feedbackAttempts.set(clientIp, recentAttempts);
 
-  const { name, feedback, rating } = req.body || {};
+  const { name, feedback, rating, email = '' } = req.body || {};
+  if (typeof email !== 'string' || email.trim().length > 254 ||
+      (email.trim() && !/^[^\s@<>`]+@[^\s@<>`]+\.[^\s@<>`]+$/.test(email.trim()))) {
+    return res.status(400).json({ error: 'Enter a valid reply email or leave it blank' });
+  }
 
-  if (!feedback) {
+  if (!feedback || (typeof feedback === 'string' && !feedback.trim())) {
     return res.status(400).json({ error: 'Feedback message is required' });
   }
   if (typeof feedback !== 'string' || feedback.trim().length > 2000) {
@@ -52,11 +56,12 @@ export default async function handler(req, res) {
         embeds: [
           {
             title: '📝 New App Feedback',
+            description: feedback.trim(),
             color: rating >= 4 ? 3066993 : rating <= 2 ? 15158332 : 15844367, // Green, Red, Yellow
             fields: [
               { name: 'Rating', value: rating ? `${rating} / 5 ⭐` : 'N/A', inline: true },
               { name: 'Name', value: name || 'Anonymous', inline: true },
-              { name: 'Feedback', value: feedback },
+              ...(email.trim() ? [{ name: 'Reply email', value: `\`${email.trim()}\`` }] : []),
             ],
             timestamp: new Date().toISOString(),
           },
@@ -65,8 +70,7 @@ export default async function handler(req, res) {
     });
 
     if (!response.ok) {
-      const text = await response.text();
-      console.error('Discord Webhook error:', text);
+      console.error('Discord Webhook error:', response.status);
       return res.status(500).json({ error: 'Failed to send feedback to Discord' });
     }
 

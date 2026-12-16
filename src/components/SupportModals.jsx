@@ -15,7 +15,7 @@ function ModalFrame({ title, onClose, children, width = 'max-w-sm' }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full ${width} rounded-t-xl border border-line bg-surface p-5 sm:mx-4 sm:rounded-xl`}
+        className={`relative max-h-[95dvh] w-full overflow-y-auto ${width} rounded-t-xl border border-line bg-surface p-5 sm:mx-4 sm:rounded-xl`}
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -55,6 +55,15 @@ export function ToffeeModal({ onClose }) {
 }
 
 export function FeedbackModal({ onClose }) {
+  return (
+    <ModalFrame title="Send feedback" onClose={onClose}>
+      <FeedbackForm />
+    </ModalFrame>
+  );
+}
+
+export function FeedbackForm() {
+  const id = React.useId();
   const [name, setName] = useState('');
   const [text, setText] = useState('');
   const [rating, setRating] = useState(0);
@@ -65,6 +74,7 @@ export function FeedbackModal({ onClose }) {
     e.preventDefault();
     if (!text.trim()) return;
 
+    const email = e.currentTarget.elements.replyEmail.value.trim();
     setStatus('submitting');
     try {
       const response = await fetch('/api/feedback', {
@@ -72,6 +82,7 @@ export function FeedbackModal({ onClose }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
+          ...(email && { email }),
           feedback: text.trim(),
           rating,
         }),
@@ -99,7 +110,7 @@ export function FeedbackModal({ onClose }) {
   };
 
   return (
-    <ModalFrame title="Send feedback" onClose={onClose}>
+    <>
       <p className="mt-1 text-sm text-ink-2">
         Found a bug or have an idea? This goes straight to the developer.
       </p>
@@ -135,21 +146,40 @@ export function FeedbackModal({ onClose }) {
           </div>
 
           <div>
-            <label htmlFor="feedback-name" className="label">Name (optional)</label>
-            <input id="feedback-name" type="text" placeholder="Anonymous" value={name} onChange={(e) => setName(e.target.value)} className="input" />
+            <label htmlFor={id + '-name'} className="label">Name (optional)</label>
+            <input id={id + '-name'} type="text" maxLength={100} placeholder="Anonymous" value={name} onChange={(e) => setName(e.target.value)} className="input" />
           </div>
 
           <div>
-            <label htmlFor="feedback-msg" className="label">Message</label>
+            <label htmlFor={id + '-msg'} className="label">Message</label>
             <textarea
-              id="feedback-msg"
+              id={id + '-msg'}
               required
               rows={4}
+              maxLength={2000}
               placeholder="What should be better?"
               value={text}
               onChange={(e) => setText(e.target.value)}
               className="input resize-none"
             />
+          </div>
+
+          <div>
+            <label htmlFor={id + '-email'} className="label">Email (optional)</label>
+            <input
+              id={id + '-email'}
+              name="replyEmail"
+              type="email"
+              pattern=".+@.+[.].+"
+              title="Enter an address such as name@example.com"
+              maxLength={254}
+              autoComplete="off"
+              aria-describedby={id + '-privacy'}
+              className="input"
+            />
+            <p id={id + '-privacy'} className="mt-1 text-xs text-ink-2">
+              Enter your email if you want a reply.
+            </p>
           </div>
 
           {status === 'error' && <p className="text-sm text-bad">Couldn&apos;t send that. Please try again.</p>}
@@ -159,6 +189,6 @@ export function FeedbackModal({ onClose }) {
           </button>
         </form>
       )}
-    </ModalFrame>
+    </>
   );
 }

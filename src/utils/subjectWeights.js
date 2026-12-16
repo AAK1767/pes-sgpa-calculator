@@ -2,7 +2,7 @@ import { seWeights } from "../constants/presets";
 
 // Templates keep independent ISA weights and a combined legacy isaWeight.
 export function changeWeight(subject, key, value) {
-  const next = { ...subject, weightsEdited: true };
+  const next = { ...subject, weightsEdited: true, showSeUpdate: false };
   const isIsa = key === "isa1" || key === "isa2";
   if (subject.customConfig) {
     const weights = { ...subject.customConfig.weights, [key]: value };
@@ -60,7 +60,7 @@ export function restoreWeights(subject, entry) {
     next.assignmentMax = subject.assignmentMax;
   }
   return {
-    subject: next,
+    subject: { ...next, showSeUpdate: true },
     entry: Number(entry?.assignmentMax) === 10
       ? { ...entry, assignmentMax: next.assignmentMax }
       : entry,

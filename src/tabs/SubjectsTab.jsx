@@ -477,6 +477,19 @@ export default function SubjectsTab({
                   </div>
                 </button>
 
+                {subject.showSeUpdate && (
+                  <div className="notice notice-info mx-3 mb-3 flex items-start gap-2 md:mx-4">
+                    <p className="flex-1">
+                      <strong className="text-ink">SE now uses 60/40.</strong> Thanks for flagging this!
+                      Each ISA counts for 10 marks, the assignment for 40 and the ESA for 40.
+                      We kept your entered marks.
+                    </p>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleSubjectChange(subject.id, 'showSeUpdate', false)}>
+                      Got it
+                    </button>
+                  </div>
+                )}
+
                 {/* Expanded content */}
                 {showMarks && (
                   <div className="space-y-4 border-t border-line p-3 md:p-4">

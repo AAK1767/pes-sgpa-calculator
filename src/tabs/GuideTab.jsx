@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Github, Download, BookOpen, Star, ChevronDown } from 'lucide-react';
+import React from 'react';
+import { FeedbackForm } from '../components/SupportModals';
+import { Github, Download, BookOpen, ChevronDown } from 'lucide-react';
 
 function Chevron() {
   return <ChevronDown className="chev" />;
@@ -22,43 +23,6 @@ function Kbd({ children }) {
 }
 
 export default function GuideTab({ setShowToffeeModal }) {
-  const [feedbackName, setFeedbackName] = useState('');
-  const [feedbackText, setFeedbackText] = useState('');
-  const [feedbackRating, setFeedbackRating] = useState(0);
-  const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle' | 'submitting' | 'success' | 'error'
-  const [hoverRating, setHoverRating] = useState(0);
-
-  const handleFeedbackSubmit = async (e) => {
-    e.preventDefault();
-    if (!feedbackText.trim()) return;
-
-    setFeedbackStatus('submitting');
-    try {
-      const response = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: feedbackName.trim(),
-          feedback: feedbackText.trim(),
-          rating: feedbackRating,
-        }),
-      });
-
-      if (response.ok) {
-        setFeedbackStatus('success');
-        setFeedbackName('');
-        setFeedbackText('');
-        setFeedbackRating(0);
-      } else {
-        setFeedbackStatus('error');
-      }
-    } catch {
-      setFeedbackStatus('error');
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Quick start */}
@@ -201,74 +165,7 @@ export default function GuideTab({ setShowToffeeModal }) {
       {/* Feedback */}
       <section className="panel panel-pad">
         <h2 className="text-base font-semibold text-ink">Send feedback</h2>
-        <p className="mt-1 text-sm text-ink-2">Found a bug or have an idea? It goes straight to the developer.</p>
-
-        {feedbackStatus === 'success' ? (
-          <div className="notice notice-good mt-4 text-center">
-            <p className="font-medium">Thank you for your feedback.</p>
-            <p className="mt-0.5 text-xs opacity-90">It has been sent to the developer.</p>
-            <button type="button" onClick={() => setFeedbackStatus('idle')} className="mt-2 text-sm underline">
-              Send more feedback
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleFeedbackSubmit} className="mt-4 space-y-4">
-            <div className="flex flex-col gap-4 sm:flex-row">
-              <div>
-                <span className="label">Rating (optional)</span>
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setFeedbackRating(feedbackRating === star ? 0 : star)}
-                      onMouseEnter={() => setHoverRating(star)}
-                      onMouseLeave={() => setHoverRating(0)}
-                      className="rounded p-1"
-                      aria-label={`${star} star${star > 1 ? 's' : ''}`}
-                      aria-pressed={star <= feedbackRating}
-                    >
-                      <Star className={`h-5 w-5 transition-colors ${star <= (hoverRating || feedbackRating) ? 'fill-warn text-warn' : 'text-ink-3'}`} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex-1">
-                <label htmlFor="guide-feedback-name" className="label">Name (optional)</label>
-                <input
-                  id="guide-feedback-name"
-                  type="text"
-                  placeholder="Anonymous"
-                  value={feedbackName}
-                  onChange={(e) => setFeedbackName(e.target.value)}
-                  className="input"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="guide-feedback-msg" className="label">Message</label>
-              <textarea
-                id="guide-feedback-msg"
-                required
-                rows={3}
-                placeholder="What should be better? Did you find a bug?"
-                value={feedbackText}
-                onChange={(e) => setFeedbackText(e.target.value)}
-                className="input resize-none"
-              />
-            </div>
-
-            {feedbackStatus === 'error' && (
-              <p className="text-sm text-bad">Couldn&apos;t send that. Check your connection and try again.</p>
-            )}
-
-            <button type="submit" disabled={feedbackStatus === 'submitting' || !feedbackText.trim()} className="btn btn-primary">
-              {feedbackStatus === 'submitting' ? 'Sending…' : 'Send feedback'}
-            </button>
-          </form>
-        )}
+        <FeedbackForm />
       </section>
 
       {/* Disclaimer */}
