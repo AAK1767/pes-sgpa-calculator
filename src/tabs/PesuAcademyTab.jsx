@@ -7,6 +7,7 @@ import { trackEvent } from '../utils/analytics';
 import { mapProfileToPreset } from '../utils/pesuMapping';
 import { clearPESUStorage, PESU_USERNAME_KEY, readFreshPESUStorage } from '../utils/pesuStorage';
 import { PortalData } from '../components/PesuPortalData';
+import CourseMaterials from '../components/CourseMaterials';
 
 // Fields we know how to show from a PESUAuth profile, in display order.
 // Only the ones actually present in the response are rendered.
@@ -24,6 +25,7 @@ const PROFILE_FIELDS = [
 ];
 
 const PORTAL_SIGN_IN = {
+  materials: { title: 'Sign in to access course materials', sectionId: 'materials-section' },
   provisional: { title: 'Sign in to refresh provisional results', sectionId: 'results-section' },
   seating: { title: 'Sign in to refresh seating info', sectionId: 'seating-section' },
 };
@@ -361,6 +363,10 @@ export default function PesuAcademyTab({
               <p className="text-sm text-ink-3">Sign-in worked, but no profile details were returned.</p>
             )}
           </section>
+
+          {Array.isArray(portalData?.attendance) && portalData.attendance.length > 0 && !needsSignIn && !isSigningOut && (
+            <CourseMaterials key={username + lastSynced} username={username} semesters={portalData.attendance} onSignIn={openPortalSignIn} />
+          )}
 
           {/* Academic data */}
           <section id="academic-data-section" className="pt-2">

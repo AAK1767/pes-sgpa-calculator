@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { fetchPortalData, login, PortalSessionExpired, resumePortalSession } from '../server/pesuPortal.js';
 import { fetchMobilePortalData, loginMobile, renewMobile } from '../server/pesuMobile.js';
+import { handleMaterials } from '../server/materials.js';
 
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const IV_BYTES = 12;
@@ -48,6 +49,7 @@ async function refreshWeb(jar, fetchImpl) {
 }
 
 function hasWebResource(data, resource) {
+  if (resource === 'materials') return !!data;
   if (resource === 'seating') return Array.isArray(data?.seating?.entries);
   return !data?.results?.error && Array.isArray(data?.results?.provisional);
 }
@@ -88,7 +90,7 @@ export function createPesuPortalHandler({ secret = process.env.PESU_SESSION_SECR
     if (typeof username !== 'string' || !username || (password !== undefined && (typeof password !== 'string' || !password))) {
       return send(400, { ok: false, error: 'Invalid PESU Academy credentials.' });
     }
-    if (webResource !== undefined && (!password || !['provisional', 'seating'].includes(webResource))) {
+    if (webResource !== undefined && (!password || !['provisional', 'seating', 'materials'].includes(webResource))) {
       return send(400, { ok: false, error: 'Invalid PESU web refresh request.' });
     }
 
@@ -109,7 +111,7 @@ export function createPesuPortalHandler({ secret = process.env.PESU_SESSION_SECR
           if (web.reason instanceof PortalSessionExpired) {
             return send(401, { ok: false, error: 'PESU Academy did not accept the web sign-in. Check your password and try again.' });
           }
-          const missing = webResource === 'seating' ? 'a seating table' : 'provisional results';
+          const missing = { seating: 'a seating table', provisional: 'provisional results', materials: 'a web session' }[webResource];
           return send(502, { ok: false, error: `PESU Academy did not return ${missing}. Try again in a moment.` });
         }
         if (!webSession && !mobileSession) {
@@ -153,14 +155,14 @@ export function createPesuPortalHandler({ secret = process.env.PESU_SESSION_SECR
       const webWasExpired = renewal?.webExpired === true;
       let webError;
 
-      if (jar && !webWasExpired) {
+      if (!req.body.materials && jar && !webWasExpired) {
         try {
           return send(200, await refreshWeb(jar, fetchImpl));
         } catch (error) {
           webError = error;
         }
       }
-      if (!mobileToken) throw webError || new PortalSessionExpired();
+      if (!mobileToken && !req.body.materials) throw webError || new PortalSessionExpired();
 
       const saveRenewal = (token, webExpired) => {
         if (token === mobileToken && webExpired === webWasExpired) return;
@@ -171,6 +173,20 @@ export function createPesuPortalHandler({ secret = process.env.PESU_SESSION_SECR
         const cookie = formatCookie(renewalName, sealed, remaining);
         if (remaining > 0 && cookie.length <= 4096) res.setHeader('Set-Cookie', cookie);
       };
+
+      if (req.body.materials) {
+        if (!jar || webWasExpired) throw new PortalSessionExpired();
+        return await handleMaterials(req.body.materials, {
+          jar, fetchImpl, send, res,
+          issue: resource => sealSession(key, {
+            username, sessionId: session.id, resource, expiresAt: session.expiresAt,
+          }),
+          read(token) {
+            const value = openSession(key, token, username);
+            return value?.sessionId === session.id ? value.resource : null;
+          },
+        });
+      }
 
       let refreshedToken = mobileToken;
       try {
@@ -193,6 +209,7 @@ export function createPesuPortalHandler({ secret = process.env.PESU_SESSION_SECR
         throw webError && !(webError instanceof PortalSessionExpired) ? webError : mobileError;
       }
     } catch (error) {
+      if (res.headersSent) return res.destroy();
       if (error instanceof PortalSessionExpired) {
         return send(401, { ok: false, error: 'Your PESU Academy session ended. Sign in again to refresh your data.' });
       }

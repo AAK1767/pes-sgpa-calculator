@@ -61,6 +61,11 @@ const DEFAULT_TARGET_SGPA = 9;
 const DEFAULT_PRESET_NAME = 'Physics Cycle';
 const SCORE_FIELDS = ['isa1', 'isa2', 'assignment', 'lab', 'esa'];
 
+function currentTab() {
+  const hash = window.location.hash.replace('#/', '');
+  return hash === 'guide/materials' ? 'guide' : hash;
+}
+
 export default function PES_Universal_Calculator() {
   const reportedPesuPresets = useRef(new Set());
   const reportedDefaultPreset = useRef(false);
@@ -267,7 +272,7 @@ export default function PES_Universal_Calculator() {
   const pendingMarkInput = useRef(null);
 
   const [activeTab, setActiveTab] = useState(() => {
-    const hash = window.location.hash.replace('#/', '');
+    const hash = currentTab();
     const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
     return validTabs.includes(hash) ? hash : 'subjects';
   });
@@ -279,7 +284,7 @@ export default function PES_Universal_Calculator() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.replace('#/', '');
+      const hash = currentTab();
       const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
       if (validTabs.includes(hash)) {
         setActiveTab(hash);
@@ -293,7 +298,7 @@ export default function PES_Universal_Calculator() {
 
     // Redirect if empty or invalid hash on mount
     const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
-    const currentHash = window.location.hash.replace('#/', '');
+    const currentHash = currentTab();
     if (!validTabs.includes(currentHash)) {
       window.location.hash = '#/subjects';
     }
@@ -1924,7 +1929,7 @@ export default function PES_Universal_Calculator() {
             </p>
           )}
           <a className="mb-2 inline-block text-accent underline" href="/calculator-guide.html">Calculator formulas and examples</a>
-          <p>PES SGPA Calculator v1.1.0 · Made by AAK · © Dec 2026</p>
+          <p>PES SGPA Calculator v1.2.0 · Made by AAK · © Dec 2026</p>
           <button
             type="button"
             onClick={() => setShowToffeeModal(true)}

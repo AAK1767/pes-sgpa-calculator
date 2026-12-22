@@ -48,7 +48,7 @@ function readSetCookies(res, jar) {
 }
 
 /** Serialise a cookie jar into a Cookie header string. */
-function cookieHeader(jar) {
+export function cookieHeader(jar) {
   return Object.entries(jar)
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
@@ -276,7 +276,7 @@ export async function login(username, password, fetchImpl = fetch) {
 // Low-level call to the one controller that serves all this data.
 // ---------------------------------------------------------------------------
 
-async function controller(session, { method = 'POST', query = '', body = null }, fetchImpl = fetch) {
+export async function controller(session, { method = 'POST', query = '', body = null }, fetchImpl = fetch) {
   const url = `${BASE}/s/studentProfilePESUAdmin${query ? `?${query}` : ''}`;
   const headers = {
     ...COMMON_HEADERS,

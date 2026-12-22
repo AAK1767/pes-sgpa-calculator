@@ -6,9 +6,9 @@ function Chevron() {
   return <ChevronDown className="chev" />;
 }
 
-function Topic({ title, children, open }) {
+function Topic({ title, children, open, id }) {
   return (
-    <details className="disclosure border-b border-line last:border-b-0" open={open}>
+    <details id={id} className="disclosure scroll-mt-24 border-b border-line last:border-b-0" open={open}>
       <summary className="px-4 py-3.5 !text-ink">
         <span className="text-sm font-medium">{title}</span>
         <Chevron />
@@ -23,6 +23,17 @@ function Kbd({ children }) {
 }
 
 export default function GuideTab({ setShowToffeeModal }) {
+  React.useEffect(() => {
+    function showMaterials() {
+      if (window.location.hash !== '#/guide/materials') return;
+      const topic = document.getElementById('materials-guide');
+      topic.open = true;
+      topic.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    showMaterials();
+    window.addEventListener('hashchange', showMaterials);
+    return () => window.removeEventListener('hashchange', showMaterials);
+  }, []);
   return (
     <div className="space-y-6">
       {/* Quick start */}
@@ -90,6 +101,18 @@ export default function GuideTab({ setShowToffeeModal }) {
             <p><strong className="font-medium text-ink">Target planner.</strong> Enter a target CGPA and see the average SGPA you need in the rest. You can leave semesters out of the plan.</p>
             <p><strong className="font-medium text-ink">Checkpoints.</strong> Shows the highest CGPA you can reach overall and by the end of Semester 6 (useful for placements).</p>
             <p><strong className="font-medium text-ink">Credit tracker.</strong> Shows your progress against the 160 credits needed to graduate.</p>
+          </Topic>
+
+          <Topic title="Course materials and PESUClaw" id="materials-guide">
+            <p>Open <a className="text-accent underline" href="#/pesu">PESU Academy</a>, sign in and expand <strong>Course materials</strong>. Choose a semester and course. Under Materials, select one unit or <strong>All units</strong> to scan the whole course.</p>
+            <p><strong>Practise MCQs.</strong> Choose MCQs and a unit, then open a topic. Pick your answers and select <strong>Check answers</strong> to see the score and PESU’s answer key. For multiple answers, select every correct option. Questions without a key are excluded from the score. Try again resets that topic.</p>
+            <p><strong>MCQ PDF.</strong> Download the unit’s questions with the answer key at the end. Empty topics are skipped. Retry failed topics before exporting. Loaded questions and your choices stay in memory, so you can practise and export after your session expires. Your answers stay in the browser. Rescanning replaces that unit’s attempt. Changing courses, refreshing the page, leaving the Academy tab or signing out clears practice data.</p>
+            <p><strong>Choose files.</strong> Select slides, notes, assignments, question banks or Q&amp;A together. Expand each group to review the file count and use All or None. Search by title or class. Filtering hides rows but keeps your selection. The download icon saves one original file.</p>
+            <p><strong>Merge PDFs</strong> keeps course order and adds a bookmark for each source. Each unit and resource type gets its own PDF. Multiple groups or mixed formats produce a ZIP. Files that cannot be merged stay separate.</p>
+            <p><strong>Originals ZIP</strong> keeps the source files, including PDFs. File numbers follow the class list even if you skip files. The calculator relays files through its server and builds downloads in your browser. Bulk selections are limited to 180 MB.</p>
+            <p><strong>Word and PowerPoint.</strong> For DOC, DOCX, PPT and PPTX files, extract the ZIP and run <code>run_merge_windows.bat</code> or <code>run_merge_linux.sh</code> on your computer. These optional launchers install Python dependencies and run the included helper. You need Python 3 and LibreOffice or desktop Microsoft Office on Windows. The helper combines converted files and PDFs in course order.</p>
+            <p><strong>Missing files or failed downloads?</strong> Retry failed scans or downloads, rescan for new uploads, or try one unit at a time. If your web session expires, sign in again. Check PESU Academy for anything missing. Download managers can interrupt file transfers.</p>
+            <p><a className="text-accent underline" href="https://github.com/AAK1767/PESUClaw" target="_blank" rel="noopener noreferrer">PESUClaw</a> offers a similar workflow directly inside PESU Academy for Chrome and Firefox. It uses your existing Academy session, follows the active unit, restores it after a full-course download and checks for extension updates. See the <a className="text-accent underline" href="https://github.com/AAK1767/PESUClaw#installation" target="_blank" rel="noopener noreferrer">installation instructions</a> or <a className="text-accent underline" href="https://github.com/AAK1767/PESUClaw/releases/latest" target="_blank" rel="noopener noreferrer">download the latest release</a>.</p>
           </Topic>
 
           <Topic title="PESU Academy sign-in and result import">

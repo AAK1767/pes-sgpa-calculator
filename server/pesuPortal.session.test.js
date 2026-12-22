@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPesuPortalHandler } from '../api/pesu-portal.js';
+import { parseMcqs } from './materials.js';
+import { Writable } from 'node:stream';
+import { Buffer } from 'node:buffer';
 
 const username = 'PES1UG23CS001';
 const password = 'example-password';
@@ -54,6 +57,28 @@ function mockPortal({ mobile = false, web = true, seating = 'published', largeCr
       return new Response(profilePage, { headers: { 'Set-Cookie': `JSESSIONID=${webCookie}; HttpOnly` } });
     }
     if (path.endsWith('/s/studentProfilePESU')) return new Response(profile);
+    if (new URLSearchParams(options.body).get('actionType') === '38') {
+      return new Response(`<a onclick="clickOnCourseContent('44', event)">Programming</a>`);
+    }
+    if (searchParams.get('actionType') === '42') return new Response(`<a onclick="handleclassUnit('77')">Arrays</a>`);
+    if (searchParams.get('actionType') === '43') {
+      return new Response(`<a onclick="handleclasscoursecontentunit('class-b','44','77','2',1,event)">Lists</a>`);
+    }
+    if (searchParams.get('actionType') === '60' && searchParams.get('id') === '8' &&
+        searchParams.get('coursecontentid') === '77' && searchParams.get('classno') === '2' &&
+        searchParams.get('subType') === '3' && searchParams.get('menuId') === '653') {
+      return new Response(`<div class="qstn-elem-set"><p class="qstn-content">Pick two</p></div>
+        <div><label><input type="checkbox" value="true">First</label>
+        <label><input type="checkbox" value="false">Second</label>
+        <label><input type="checkbox" value="true">Third</label></div>`);
+    }
+    if (searchParams.get('controllerMode') === '6403' && searchParams.get('selectedData') === '44' &&
+        searchParams.get('unitid') === 'class-b' && searchParams.get('id') === '2') {
+      return new Response(`<a onclick="downloadcoursedoc('doc-c')">Slides</a>
+        <a onclick="loadIframe('https://other.example/secret')">Ignored</a>`);
+    }
+    if (path.endsWith('/downloadcoursedoc/doc-c')) return Response.redirect('https://files.pesuacademy.com/test.pdf');
+    if (path === '/test.pdf') return new Response('%PDF-test', { headers: { 'content-type': 'application/pdf' } });
     if (searchParams.get('controllerMode') === '6404') {
       if (seating === 'missing') return new Response('<div>Unexpected seating page</div>');
       const row = seating === 'published' ? '<tr><td>Mock ESA</td><td>TEST123</td><td>01-Dec 2026</td><td>08-30 AM - 10-00 AM</td><td>6</td><td>Test Block</td></tr>' : '';
@@ -66,7 +91,7 @@ function mockPortal({ mobile = false, web = true, seating = 'published', largeCr
   });
   const handler = createPesuPortalHandler({ secret: 'a1'.repeat(32), fetchImpl: upstream });
 
-  async function request({ method = 'POST', user = username, pass, cookie, webResource, requestOrigin = origin } = {}) {
+  async function request({ method = 'POST', user = username, pass, cookie, webResource, materials, requestOrigin = origin } = {}) {
     const headers = new Headers();
     const res = {
       setHeader: (key, value) => {
@@ -75,8 +100,12 @@ function mockPortal({ mobile = false, web = true, seating = 'published', largeCr
       },
       end: (raw) => { res.body = JSON.parse(raw); },
     };
-    await handler({ method, headers: { cookie, origin: requestOrigin, host: 'calculator.example' }, body: { username: user, password: pass, webResource } }, res);
-    return { status: res.statusCode, body: res.body, headers };
+    const chunks = [];
+    const stream = new Writable({ write(chunk, encoding, done) { chunks.push(chunk); done(); } });
+    stream.setHeader = res.setHeader;
+    const target = materials?.action === 'download' ? stream : res;
+    await handler({ method, headers: { cookie, origin: requestOrigin, host: 'calculator.example' }, body: { username: user, password: pass, webResource, materials } }, target);
+    return { status: target.statusCode ?? 200, body: res.body ?? Buffer.concat(chunks).toString(), headers };
   }
 
   async function signIn() {
@@ -98,6 +127,46 @@ function mockPortal({ mobile = false, web = true, seating = 'published', largeCr
 afterEach(() => vi.restoreAllMocks());
 
 describe('PESU session cookie', () => {
+  it('reads unit MCQs with the class number and keeps multiple correct choices in order', async () => {
+    const portal = mockPortal();
+    const { cookie } = await portal.signIn();
+    let token;
+    for (const action of ['courses', 'units', 'classes']) {
+      const { body } = await portal.request({ cookie, materials: { action, semester: '3', token } });
+      token = body.items[0].token;
+    }
+    const { body } = await portal.request({ cookie, materials: { action: 'files', type: '8', token } });
+    expect(body.items).toEqual([{ prompt: 'Pick two', options: ['First', 'Second', 'Third'], multiple: true, answer: 'A, C' }]);
+  });
+  it('distinguishes empty topics, missing keys, malformed quizzes and login screens', () => {
+    expect(parseMcqs('<p>No MCQ content to display</p>')).toEqual([]);
+    expect(() => parseMcqs('<input type="password">')).toThrow();
+    expect(() => parseMcqs('<div>Unknown</div>')).toThrow();
+    const stem = '<div class="qstn-elem-set"><div class="qstn-content">x<sup>2</sup><script>bad()</script></div></div>';
+    const options = '<div><label><input type="radio">A</label><label><input type="radio">B</label></div>';
+    expect(() => parseMcqs(stem)).toThrow();
+    expect(parseMcqs(stem + options + stem + options)).toEqual(Array(2).fill({
+      prompt: 'x<sup>2</sup>', options: ['A', 'B'], multiple: false, answer: 'Unavailable',
+    }));
+  });
+  it('binds materials to the signed-in session and streams files without forwarding portal cookies to file storage', async () => {
+    const portal = mockPortal({ mobile: true });
+    const { cookie } = await portal.signIn();
+    let token;
+    for (const action of ['courses', 'units', 'classes', 'files']) {
+      const result = await portal.request({ cookie, materials: { action, semester: '3', type: '2', token } });
+      expect(result.body.items).toHaveLength(1);
+      token = result.body.items[0].token;
+    }
+    const materials = { action: 'download', token };
+    const result = await portal.request({ cookie, materials });
+    expect(result.body).toBe('%PDF-test');
+    expect(portal.upstream.mock.lastCall[1].headers.Cookie).toBeUndefined();
+    const other = await portal.signIn();
+    expect((await portal.request({ cookie: other.cookie, materials })).status).toBe(400);
+    portal.expire();
+    expect((await portal.request({ cookie, materials: { action: 'courses', semester: '3' } })).status).toBe(401);
+  });
   it('sets a 30-day protected cookie and refreshes with the portal session alone', async () => {
     const portal = mockPortal();
     const { response, setCookie, cookie } = await portal.signIn();
