@@ -63,7 +63,9 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       injectManifest: {
-        globIgnores: ['**/index.html'],
+        // Bulk material exports fetch source documents from the portal on demand.
+        // Keep the MCQ exporter cached so a loaded quiz can still be exported offline.
+        globIgnores: ['**/index.html', '**/materialExport-*.js'],
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {

@@ -13,14 +13,14 @@ function MissingMarks({ subject, isa2, onOpenMark }) {
   return missing.length > 0 && (
     <div className="mt-1 text-xs text-ink-3">
       <span>Missing marks</span>
-      <ul className="flex flex-wrap gap-x-3">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1">
         {missing.map(({ field, estimate, max }) => {
           const label = subject.customConfig?.labels?.[field] || assessmentLabels[field];
           const assumedMark = isa2 && field !== 'isa1' ? max : estimate;
           return (
             <li key={field} className="max-w-full break-words">
               <button type="button" aria-label={`Enter ${label} marks for ${subject.name}`}
-                className="max-w-full break-words py-0.5 text-left text-accent underline underline-offset-2"
+                className="min-h-8 min-w-6 max-w-full break-words py-1 text-left text-accent underline underline-offset-2 md:min-h-6 md:py-0.5"
                 onClick={() => onOpenMark(subject.id, field)}>
                 {label}
               </button>

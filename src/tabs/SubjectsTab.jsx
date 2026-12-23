@@ -11,6 +11,18 @@ import {
 
 const isFilled = (v) => v !== '' && v !== undefined && v !== null && !Number.isNaN(parseFloat(v));
 
+const darkInkGradeFills = new Set([
+  'bg-grade-s', 'bg-grade-a', 'bg-grade-b', 'bg-grade-c', 'bg-grade-d',
+  'bg-green-500', 'bg-blue-500', 'bg-indigo-500', 'bg-yellow-500', 'bg-orange-500', 'bg-red-400',
+]);
+
+function gradeFill(background, fallback = 'bg-raised text-ink') {
+  if (darkInkGradeFills.has(background)) return `${background} text-black`;
+  if (background === 'bg-grade-e' || background === 'bg-grade-f') return `${background} text-grade-low-ink`;
+  if (background === 'bg-red-600') return 'bg-red-600 text-white';
+  return fallback;
+}
+
 const formatIsaValue = (value) => {
   if (!Number.isFinite(value)) return '0';
   const trimmed = value.toFixed(3).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
@@ -31,7 +43,7 @@ function GradeStrip({ gradeDistribution, GradeMap, count }) {
         return (
           <div
             key={grade}
-            className={`flex items-center justify-center text-xs font-semibold text-canvas ${gradeInfo?.bg || 'bg-ink-3'}`}
+            className={`flex items-center justify-center text-xs font-semibold ${gradeFill(gradeInfo?.bg)}`}
             style={{ width: `${(n / count) * 100}%` }}
             title={`${grade}: ${n} subject(s)`}
           >
@@ -43,7 +55,7 @@ function GradeStrip({ gradeDistribution, GradeMap, count }) {
   );
 }
 
-function SemesterSummary({ sgpa, targetSgpa, metrics, gradeDistribution, GradeMap, count, startedCount, semesterName, sgpaRange }) {
+function SemesterSummary({ sgpa, targetSgpa, totalCredits, gradeDistribution, GradeMap, count, startedCount, semesterName, sgpaRange }) {
   const complete = Object.values(gradeDistribution).reduce((sum, n) => sum + n, 0);
   const partial = startedCount > 0 && complete < count;
   return (
@@ -54,7 +66,7 @@ function SemesterSummary({ sgpa, targetSgpa, metrics, gradeDistribution, GradeMa
         <div className="text-xs text-ink-2">{partial ? 'Range across the assessments still to come' : startedCount ? 'All assessment marks entered' : 'Enter your first mark to start'}</div>
       </div>
       <div className="min-w-0">
-        <div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{semesterName === 'Custom/Other' ? 'Custom semester' : semesterName}</strong><span className="num text-ink-2">{metrics.totalCredits} credits</span></div>
+        <div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{semesterName === 'Custom/Other' ? 'Custom semester' : semesterName}</strong><span className="num text-ink-2">{totalCredits} credits</span></div>
         <div className="semester-progress" aria-label={complete + ' of ' + count + ' subjects complete'}>
           {Array.from({ length: count }, (_, i) => <span key={i} className={i < complete ? 'bg-accent' : i < startedCount ? 'bg-accent/45' : 'bg-line'} />)}
         </div>
@@ -127,7 +139,7 @@ export default function SubjectsTab({
   SemesterPresets,
   GradeMap,
   GradingSchemes,
-  metrics,
+  totalCredits,
   gradeDistribution,
   semesterName, startedCount, sgpaRange, view, setView,
   getRequiredESAForGrade,
@@ -235,7 +247,7 @@ export default function SubjectsTab({
 
   return (
     <div className="space-y-4">
-      <SemesterSummary sgpa={sgpa} targetSgpa={targetSgpa} metrics={metrics} gradeDistribution={gradeDistribution}
+      <SemesterSummary sgpa={sgpa} targetSgpa={targetSgpa} totalCredits={totalCredits} gradeDistribution={gradeDistribution}
         GradeMap={GradeMap} count={subjects.length} startedCount={startedCount} semesterName={semesterName} sgpaRange={sgpaRange} />
       <div className="view-switch" role="group" aria-label="Subject workspace">
         <button type="button" aria-pressed={view === 'marks'} onClick={() => setView('marks')}>Enter marks</button>
@@ -338,6 +350,7 @@ export default function SubjectsTab({
 
       {/* Subjects list */}
       <div>
+        <h2 className="sr-only">Subjects</h2>
         <p className="mb-2 text-sm text-ink-3">
           {isCards ? 'Type your marks straight into each subject. Open Details for rounding and subject settings.' : 'Select a subject to enter or edit its marks.'}
         </p>
@@ -400,15 +413,15 @@ export default function SubjectsTab({
             const complete = enteredCount === slots.length;
             const scoreDisplay = (
               <>
-                <div className={`num whitespace-nowrap text-2xl font-semibold leading-none ${complete ? gradeInfo.color : 'text-ink-2'}`}>
+                <span className={`num block whitespace-nowrap text-2xl font-semibold leading-none ${complete ? 'text-ink' : 'text-ink-2'}`}>
                   {enteredCount ? <>{finalScore}<span className="text-xs font-normal text-ink-3">/100</span></> : '—'}
-                </div>
-                {showTotalWeight && <div className="num mt-1 text-xs text-ink-3">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</div>}
+                </span>
+                {showTotalWeight && <span className="num mt-1 block text-xs text-ink-3">Raw: {enteredCount ? rawScoreLabel : '—'}/{totalWeightLabel}</span>}
               </>
             );
             const gradeBadge = enteredCount > 0 ? (
               <span className="flex flex-col items-center" title={complete ? 'Final grade' : 'Grade from entered marks only'}>
-                <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold text-canvas ${gradeInfo.bg}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-md text-lg font-semibold ${gradeFill(gradeInfo.bg)}`}>
                   {gradeInfo.grade}
                 </span>
                 {!complete && <span className="mt-0.5 text-xs text-ink-3">So far</span>}
@@ -452,30 +465,29 @@ export default function SubjectsTab({
                 )}
 
                 {/* Subject header */}
-                <button
-                  type="button"
-                  className={`${isCards ? 'hidden' : 'flex'} w-full items-center justify-between gap-3 p-3 text-left md:p-4`}
-                  onClick={() => setExpandedSubject(showMarks ? null : subject.id)}
-                  aria-expanded={showMarks}
-                >
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-[15px] font-semibold text-ink md:truncate md:text-base">{subject.name}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
-                      <span>{subject.credits} credits</span>
-                      <span aria-hidden="true">&middot;</span>
-                      <span>{enteredCount === 0 ? 'No marks yet' : `${enteredCount} of ${slots.length} marks entered`}</span>
-                      {totalWeight > 100 && <span className="chip">Scaled from {totalWeight}%</span>}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-3">
-                    <div className="text-right">
-                      {scoreDisplay}
-                    </div>
-                    {gradeBadge}
-                    <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${showMarks ? 'rotate-180' : ''}`} />
-                  </div>
-                </button>
+                <h3 className={isCards ? 'hidden' : ''}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 p-3 text-left focus-visible:-outline-offset-2 md:p-4"
+                    onClick={() => setExpandedSubject(showMarks ? null : subject.id)}
+                    aria-expanded={showMarks}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-[15px] font-semibold text-ink md:truncate md:text-base">{subject.name}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                        <span>{subject.credits} credits</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span>{enteredCount === 0 ? 'No marks yet' : `${enteredCount} of ${slots.length} marks entered`}</span>
+                        {totalWeight > 100 && <span className="chip">Scaled from {totalWeight}%</span>}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-3">
+                      <span className="text-right">{scoreDisplay}</span>
+                      {gradeBadge}
+                      <ChevronDown className={`h-5 w-5 text-ink-3 transition-transform ${showMarks ? 'rotate-180' : ''}`} />
+                    </span>
+                  </button>
+                </h3>
 
                 {subject.showSeUpdate && (
                   <div className="notice notice-info mx-3 mb-3 flex items-start gap-2 md:mx-4">
@@ -853,7 +865,7 @@ export default function SubjectsTab({
                             title={`${g.grade} = ${g.gp} points${active ? ' (tap again to clear)' : ''}`}
                             onClick={() => setManualGrades((prev) => ({ ...prev, [sub.id]: active ? '' : g.grade }))}
                             className={`num min-w-[2rem] rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${active
-                              ? `border-transparent text-canvas ${g.bg || 'bg-accent'}`
+                              ? `border-transparent ${gradeFill(g.bg, 'bg-accent text-accent-ink')}`
                               : 'border-line-strong bg-surface text-ink-2 hover:bg-raised hover:text-ink'}`}
                           >
                             {g.grade}

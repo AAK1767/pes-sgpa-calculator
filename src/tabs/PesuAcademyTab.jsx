@@ -318,7 +318,7 @@ export default function PesuAcademyTab({
       {profile && (
         <>
           <section className="panel panel-pad">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 {sessionStatus === 'active' && (
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-good/15 text-good">
@@ -330,17 +330,12 @@ export default function PesuAcademyTab({
                   <span className="chip">Synced {formatLastSynced(lastSynced)}</span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 {!needsSignIn && (
                   <button type="button" onClick={refreshPortal} disabled={isSyncing || isSigningIn || isSigningOut} className="btn btn-secondary btn-sm">
                     {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                     {isSyncing ? 'Refreshing…' : 'Refresh'}
                   </button>
-                )}
-                {!needsSignIn && (
-                  <span className="max-w-48 text-xs leading-snug text-ink-3">
-                    If it still doesn&apos;t update, sign out and back in.
-                  </span>
                 )}
                 <button type="button" onClick={handleLogout} disabled={isSigningIn || isSigningOut} className="btn btn-secondary btn-sm">
                   <LogOut className="h-3.5 w-3.5" /> {isSigningOut ? 'Signing out…' : 'Sign out'}
@@ -349,6 +344,9 @@ export default function PesuAcademyTab({
             </div>
 
             {!showSignIn && errorMsg && <div className="notice notice-bad mb-3 text-xs" role="alert">{errorMsg}</div>}
+            {!needsSignIn && portalStatus === 'error' && (
+              <p className="mb-3 text-xs text-ink-3">If it still doesn&apos;t update, sign out and back in.</p>
+            )}
 
             {presentFields.length > 0 ? (
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -372,7 +370,7 @@ export default function PesuAcademyTab({
           <section id="academic-data-section" className="pt-2">
             <h2 className="text-base font-semibold text-ink">Your academic data</h2>
             <p className="mb-4 mt-1 text-sm text-ink-2">
-              To fill in your ISA marks automatically, scroll down and choose &ldquo;Import marks to calculator&rdquo;.
+              To fill in your ISA marks automatically, open Results and choose &ldquo;Import marks to calculator&rdquo;.
             </p>
             {portalData && portalStatus === 'error' && !needsSignIn && (
               <p className="notice notice-info mb-3 text-xs" role="status">{portalError} Showing your last synced data.</p>

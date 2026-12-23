@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useId, useState, useMemo } from 'react';
 import {
   CalendarDays, CalendarRange, ClipboardList, Award, Armchair, Clock, RefreshCw,
   Loader2, Users, Send, Download, ChevronDown, ChevronRight, Check, AlertTriangle,
@@ -21,13 +21,13 @@ function fmtTime(t) {
 // Grade chips use the same ordered scale as the rest of the app.
 function gradeChip(g) {
   const grade = String(g || '').trim().toUpperCase();
-  if (grade === 'S') return 'border-grade-s/40 bg-grade-s/10 text-grade-s';
-  if (grade === 'A') return 'border-grade-a/40 bg-grade-a/10 text-grade-a';
-  if (grade === 'B') return 'border-grade-b/40 bg-grade-b/10 text-grade-b';
-  if (grade === 'C') return 'border-grade-c/40 bg-grade-c/10 text-grade-c';
-  if (grade === 'D') return 'border-grade-d/40 bg-grade-d/10 text-grade-d';
-  if (grade === 'E') return 'border-grade-e/40 bg-grade-e/10 text-grade-e';
-  if (grade === 'F' || grade === 'W') return 'border-grade-f/40 bg-grade-f/10 text-grade-f';
+  if (grade === 'S') return 'border-grade-s/40 bg-grade-s/10 text-ink';
+  if (grade === 'A') return 'border-grade-a/40 bg-grade-a/10 text-ink';
+  if (grade === 'B') return 'border-grade-b/40 bg-grade-b/10 text-ink';
+  if (grade === 'C') return 'border-grade-c/40 bg-grade-c/10 text-ink';
+  if (grade === 'D') return 'border-grade-d/40 bg-grade-d/10 text-ink';
+  if (grade === 'E') return 'border-grade-e/40 bg-grade-e/10 text-ink';
+  if (grade === 'F' || grade === 'W') return 'border-grade-f/40 bg-grade-f/10 text-ink';
   return 'border-line bg-raised text-ink-2';
 }
 
@@ -119,13 +119,12 @@ function groupEvents(events) {
 function SemesterPills({ items, selected, onSelect, labelOf }) {
   if (!items || items.length <= 1) return null;
   return (
-    <div className="seg mb-4" role="tablist">
+    <div className="seg mb-4" role="group" aria-label="Semester">
       {items.map((it, i) => (
         <button
           key={i}
           type="button"
-          role="tab"
-          aria-selected={i === selected}
+          aria-pressed={i === selected}
           onClick={() => onSelect(i)}
           className="seg-item"
         >
@@ -355,7 +354,7 @@ function GradeDistribution({ subjects }) {
       <div className="flex flex-wrap gap-1.5">
         {counts.map(({ grade, count }) => (
           <span key={grade} className={`num rounded border px-1.5 py-0.5 text-xs font-semibold ${gradeChip(grade)}`}>
-            {grade} <span className="font-normal opacity-75">x{count}</span>
+            {grade} <span className="font-normal">x{count}</span>
           </span>
         ))}
       </div>
@@ -805,19 +804,33 @@ export function CalendarView({ calendar }) {
 const TABS = [
   { key: 'results', label: 'Results', Icon: Award },
   { key: 'attendance', label: 'Attendance', shortLabel: 'Attend', Icon: ClipboardList },
-  { key: 'timetable', label: 'Timetable', shortLabel: 'TT', Icon: CalendarDays },
+  { key: 'timetable', label: 'Timetable', Icon: CalendarDays },
   { key: 'seating', label: 'Seating Info', shortLabel: 'Seating', Icon: Armchair },
   { key: 'calendar', label: 'Calendar', Icon: CalendarRange },
 ];
 
 export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, onSendToPlanner, subjects, marks, onImportResults, onSignInFor }) {
   const [view, setView] = useState('results');
+  const tabListId = useId();
+
+  function moveTab(event, index) {
+    let next;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index + TABS.length - 1) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const key = TABS[next].key;
+    setView(key);
+    document.getElementById(`${tabListId}-${key}`).focus();
+  }
 
   if (status === 'idle') return null;
 
   if (status === 'loading') {
     return (
-      <div className="panel panel-pad">
+      <div className="panel panel-pad" role="status">
         <div className="flex items-center gap-3">
           <Loader2 className="h-5 w-5 animate-spin text-accent" />
           <div>
@@ -851,18 +864,22 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
   // success
   return (
     <div className="panel panel-pad">
-      <div className="-mt-1 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
-        {TABS.map((tab) => {
+      <div className="-mt-1 mb-5 grid grid-cols-5 border-b border-line sm:flex sm:gap-1 sm:overflow-x-auto" role="tablist" aria-label="Academic data">
+        {TABS.map((tab, index) => {
           const Icon = tab.Icon;
           return (
             <button
               key={tab.key}
               type="button"
               role="tab"
+              id={`${tabListId}-${tab.key}`}
               aria-label={tab.label}
+              aria-controls={`${tabListId}-panel`}
               aria-selected={view === tab.key}
+              tabIndex={view === tab.key ? 0 : -1}
               onClick={() => setView(tab.key)}
-              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 ${view === tab.key
+              onKeyDown={(event) => moveTab(event, index)}
+              className={`inline-flex min-h-11 min-w-0 shrink-0 flex-col items-center justify-center gap-1 border-b-2 px-0.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-offset-[-2px] sm:flex-row sm:gap-1.5 sm:whitespace-nowrap sm:px-3 sm:text-sm ${view === tab.key
                 ? 'border-accent text-ink'
                 : 'border-transparent text-ink-3 hover:text-ink'}`}
             >
@@ -878,6 +895,13 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
         })}
       </div>
 
+      <div
+        id={`${tabListId}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tabListId}-${view}`}
+        tabIndex={0}
+        className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
       {view === 'timetable' && <TimetableView tt={data?.timetable} />}
       {view === 'calendar' && <CalendarView calendar={data?.calendar} />}
       {view === 'seating' && (
@@ -902,6 +926,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
           />
         </div>
       )}
+      </div>
     </div>
   );
 }

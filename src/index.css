@@ -34,6 +34,7 @@
   --grade-d: 200 100 24;
   --grade-e: 205 70 50;
   --grade-f: 175 35 35;
+  --grade-low-ink: 255 255 255;
 }
 
 :root[data-theme='dark'] {
@@ -63,6 +64,7 @@
   --grade-d: 224 143 74;
   --grade-e: 224 112 90;
   --grade-f: 209 72 63;
+  --grade-low-ink: 0 0 0;
 }
 
 /* Optional pure-black variant of the dark theme, for OLED screens. */
@@ -96,6 +98,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  body:has(.support-dialog[open]) { overflow: hidden; }
 
   ::selection {
     background: rgb(var(--accent) / 0.25);
@@ -271,6 +275,16 @@
   color: rgb(var(--ink)); font-family: Georgia, 'Times New Roman', serif;
   font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 500; line-height: 1.1;
   letter-spacing: -.045em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route-content {
+    animation: route-fade 150ms ease-out;
+  }
+
+  @keyframes route-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
 .semester-summary {
   display: grid; gap: 1.3rem; padding: clamp(1rem, 2.4vw, 1.75rem);

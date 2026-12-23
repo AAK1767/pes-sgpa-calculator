@@ -27,3 +27,12 @@ dist-ssr
 *.sw?
 calcsgpa.jsx
 plan1.md
+
+# Local design tooling and generated Impeccable output
+/.agents/skills/impeccable/
+/.codex/hooks.json
+/.impeccable/config.local.json
+/.impeccable/audit/
+/.impeccable/shots/
+/.impeccable/live/*
+!/.impeccable/live/config.json

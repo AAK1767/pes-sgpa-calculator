@@ -122,7 +122,7 @@ export function MobileNav({ activeTab }) {
               type="button"
               onClick={() => go(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium transition-colors ${active ? 'text-accent' : 'text-ink-3 active:text-ink'}`}
+              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-medium leading-4 transition-colors ${item.id === 'attendance' ? 'flex-[1.25]' : 'flex-1'} ${active ? 'text-accent' : 'text-ink-3 active:text-ink'}`}
             >
               {active && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b bg-accent" />}
               <item.icon className="h-5 w-5" />

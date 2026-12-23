@@ -22,7 +22,7 @@ function Kbd({ children }) {
   return <kbd className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-xs text-ink">{children}</kbd>;
 }
 
-export default function GuideTab({ setShowToffeeModal }) {
+export default function GuideTab({ onOpenToffee }) {
   React.useEffect(() => {
     function showMaterials() {
       if (window.location.hash !== '#/guide/materials') return;
@@ -178,7 +178,7 @@ export default function GuideTab({ setShowToffeeModal }) {
             </p>
           </div>
           <div className="mt-4">
-            <button type="button" onClick={() => setShowToffeeModal(true)} className="btn btn-primary btn-sm">
+            <button type="button" onClick={onOpenToffee} className="btn btn-primary btn-sm">
               Buy me a toffee
             </button>
           </div>

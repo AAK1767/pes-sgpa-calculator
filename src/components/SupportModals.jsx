@@ -1,37 +1,64 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Star, CheckCircle2 } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
 
-function ModalFrame({ title, onClose, children, width = 'max-w-sm' }) {
+function ModalFrame({ title, onClose, returnFocusTo, children, width = 'max-w-sm' }) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    closeRef.current.focus();
+    return () => {
+      dialog.close();
+      if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
+    };
+  }, [returnFocusTo]);
+
+  const wrapTab = (event) => {
+    event.stopPropagation();
+    if (event.key !== 'Tab') return;
+    const controls = [...event.currentTarget.querySelectorAll('button, input, textarea')]
+      .filter(control => !control.disabled);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-[999] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
+    <dialog
+      ref={dialogRef}
+      aria-label={title}
+      className="support-dialog fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-black/60"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onKeyDown={wrapTab}
+    >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={`relative max-h-[95dvh] w-full overflow-y-auto ${width} rounded-t-xl border border-line bg-surface p-5 sm:mx-4 sm:rounded-xl`}
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}
-        onClick={(e) => e.stopPropagation()}
+        className="flex h-full items-end justify-center sm:items-center"
+        onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       >
-        <button type="button" onClick={onClose} className="btn btn-ghost !absolute right-2 top-2 !min-h-0 !p-2" aria-label="Close">
-          <X className="h-4 w-4" />
-        </button>
-        <h2 className="pr-8 text-base font-semibold text-ink">{title}</h2>
-        {children}
+        <div
+          className={`relative max-h-[95dvh] w-full overflow-y-auto overscroll-contain ${width} rounded-t-xl border border-line bg-surface p-5 sm:mx-4 sm:rounded-xl`}
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}
+        >
+          <button ref={closeRef} type="button" onClick={onClose} className="btn btn-ghost !absolute right-2 top-2 !min-h-0 !p-2" aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+          <h2 className="pr-8 text-base font-semibold text-ink">{title}</h2>
+          {children}
+        </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
-export function ToffeeModal({ onClose }) {
+export function ToffeeModal({ onClose, returnFocusTo }) {
   return (
-    <ModalFrame title="Buy me a toffee" onClose={onClose} width="max-w-xs">
+    <ModalFrame title="Buy me a toffee" onClose={onClose} returnFocusTo={returnFocusTo} width="max-w-xs">
       <p className="mt-1 text-sm text-ink-2">
         If this tool helped you out, support it with whatever you like. Totally optional.
       </p>
@@ -54,9 +81,9 @@ export function ToffeeModal({ onClose }) {
   );
 }
 
-export function FeedbackModal({ onClose }) {
+export function FeedbackModal({ onClose, returnFocusTo }) {
   return (
-    <ModalFrame title="Send feedback" onClose={onClose}>
+    <ModalFrame title="Send feedback" onClose={onClose} returnFocusTo={returnFocusTo}>
       <FeedbackForm />
     </ModalFrame>
   );

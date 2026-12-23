@@ -36,8 +36,9 @@ export default function ReverseTab({
   return (
     <div className="space-y-4">
       {/* Goal */}
-      <section className="panel panel-pad space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <section aria-labelledby="sgpa-plan-settings" className="panel panel-pad space-y-4 border-accent/25">
+        <h2 id="sgpa-plan-settings" className="text-base font-semibold text-ink">Plan settings</h2>
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,10rem)_1fr]">
           <label className="block">
             <span className="label">Target SGPA</span>
             <input
@@ -61,9 +62,9 @@ export default function ReverseTab({
               <button type="button" className="seg-item" aria-pressed={reverseEsaMode === 'safe'} onClick={() => setReverseEsaMode('safe')}>Safe</button>
               <button type="button" className="seg-item" aria-pressed={reverseEsaMode === 'min'} onClick={() => setReverseEsaMode('min')}>Minimum</button>
             </div>
+            <p className="mt-1.5 text-xs text-ink-3">Minimum relies on rounding going your way. Safe guarantees the grade.</p>
           </div>
         </div>
-        <p className="text-xs text-ink-3">Minimum relies on rounding going your way. Safe guarantees the grade.</p>
 
         {!reverseResults.isTargetAchievable && (
           <div className="notice notice-bad">
@@ -72,15 +73,12 @@ export default function ReverseTab({
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <span className="mr-1 text-sm text-ink-2">Try another way to get there:</span>
+          <span className="mr-1 text-sm font-medium text-ink-2">Plan options</span>
           <button type="button" onClick={() => setShuffledResults(calculateRandomPath())} className="btn btn-secondary btn-sm" title="Find a different combination of grades">
             <Dice5 className="h-4 w-4" /> Shuffle
           </button>
           <button type="button" onClick={() => setShuffledResults(calculateBalancedPath())} className="btn btn-secondary btn-sm" title="Keep scores even across subjects">
             <Scale className="h-4 w-4" /> Balanced
-          </button>
-          <button type="button" onClick={() => onCompareGrades(shuffledResults || reverseResults.results)} className="btn btn-secondary btn-sm">
-            Try in Quick SGPA calculator
           </button>
           {shuffledResults && (
             <button type="button" onClick={() => setShuffledResults(null)} className="btn btn-ghost btn-sm">
@@ -125,23 +123,34 @@ export default function ReverseTab({
       )}
 
       {reverseResults.usingMomentum && (
-        <div className="notice notice-info text-sm">
-          <p className="font-medium text-ink">Some marks are still empty, so this uses estimates.</p>
-          <p className="mt-1 text-xs leading-relaxed">
+        <details className="disclosure notice notice-info">
+          <summary className="!text-ink">
+            <span>Some marks are still empty, so this uses estimates.</span>
+            <Chevron />
+          </summary>
+          <p className="mt-2 text-xs leading-relaxed">
             Missing ISA 2 is projected from ISA 1, empty Assignment or Lab count as full marks, and the ESA is estimated from your internals. That is optimistic, so the maximum SGPA can look higher than reality until you enter real marks.
           </p>
-        </div>
+        </details>
       )}
 
       {/* Subject results */}
-      <section className="panel divide-y divide-line">
-        <div className="hidden grid-cols-12 gap-2 px-4 py-2 text-xs text-ink-3 md:grid">
-          <div className="col-span-5">Subject</div>
-          <div className="col-span-3">Target grade</div>
-          <div className="col-span-3 text-right">ESA needed</div>
-          <div className="col-span-1" />
+      <section aria-labelledby="sgpa-subject-targets">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="sgpa-subject-targets" className="text-base font-semibold text-ink">SGPA targets by subject</h2>
+        <button type="button" onClick={() => onCompareGrades(shuffledResults || reverseResults.results)} className="btn btn-secondary btn-sm">
+          Try in Quick SGPA calculator
+        </button>
+      </div>
+      <div role="table" aria-labelledby="sgpa-subject-targets" className="panel">
+        <div role="row" className="sr-only text-xs text-ink-3 md:not-sr-only md:grid md:grid-cols-12 md:gap-2 md:px-4 md:py-2">
+          <div role="columnheader" className="col-span-5">Subject</div>
+          <div role="columnheader" className="col-span-3">Target grade</div>
+          <div role="columnheader" className="col-span-3 text-right">ESA needed</div>
+          <div role="columnheader" className="sr-only">Score lock</div>
         </div>
 
+        <div role="rowgroup" className="divide-y divide-line md:border-t md:border-line">
         {(shuffledResults || reverseResults.results).map((sub, i) => {
           const baseSubject = subjects.find((s) => s.id === sub.id);
           const baseMetrics = baseSubject ? getSubjectMetrics(baseSubject) : null;
@@ -179,16 +188,16 @@ export default function ReverseTab({
           const showRounding = useMin && minDiffers;
 
           return (
-            <div key={sub.id ?? i} className="flex items-center justify-between gap-3 px-4 py-3 md:grid md:grid-cols-12 md:gap-2">
+            <div key={sub.id ?? i} role="row" className="flex items-center justify-between gap-3 px-4 py-3 md:grid md:grid-cols-12 md:gap-2">
               {/* Name and grade */}
-              <div className="min-w-0 flex-1 md:col-span-5 md:flex-none">
+              <div role="rowheader" className="min-w-0 flex-1 md:col-span-5 md:flex-none">
                 <div className="flex items-center gap-1.5">
                   {sub.locked && <Lock className="h-3.5 w-3.5 shrink-0 text-ink-3" />}
                   <span className="truncate text-sm font-semibold text-ink" title={sub.name}>{sub.name}</span>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
                   <span>{sub.credits} credits</span>
-                  <span className="md:hidden">
+                  <span aria-hidden="true" className="md:hidden">
                     {sub.isImpossible ? <span className="font-medium text-bad">Impossible</span> : <>Target <strong className="text-ink">{sub.projectedGrade}</strong></>}
                   </span>
                 </div>
@@ -197,14 +206,14 @@ export default function ReverseTab({
                 )}
               </div>
 
-              <div className="hidden md:col-span-3 md:block">
+              <div role="cell" className="sr-only md:not-sr-only md:col-span-3">
                 {sub.isImpossible
                   ? <span className="text-sm font-medium text-bad">Impossible</span>
                   : <span className="chip text-sm text-ink">{sub.projectedGrade}</span>}
               </div>
 
               {/* ESA needed */}
-              <div className="shrink-0 text-right md:col-span-3">
+              <div role="cell" className="shrink-0 text-right md:col-span-3">
                 {sub.locked ? (
                   <div className="flex flex-col items-end">
                     <div className="flex items-center gap-1">
@@ -251,7 +260,7 @@ export default function ReverseTab({
               </div>
 
               {/* Lock */}
-              <div className="shrink-0 md:col-span-1 md:text-right">
+              <div role="cell" className="shrink-0 md:col-span-1 md:text-right">
                 <button
                   type="button"
                   onClick={() => {
@@ -276,6 +285,8 @@ export default function ReverseTab({
             </div>
           );
         })}
+        </div>
+      </div>
       </section>
 
       <p className="text-sm text-ink-2">

@@ -292,13 +292,14 @@ export default function CourseMaterials({ username, onSignIn, semesters }) {
       <summary className="panel-pad !text-ink" title={heading}>
         <span className="flex min-w-0 items-center gap-2 text-base font-semibold">
           <FolderOpen size={18} className="shrink-0" aria-hidden="true" />
-          <span className="truncate">{heading}</span>
+          <span className="sm:hidden">Course materials</span>
+          <span className="hidden min-w-0 break-words sm:inline">{heading}</span>
         </span>
         <ChevronDown className="chev" aria-hidden="true" />
       </summary>
       <div className="px-4 pb-4 md:px-5 md:pb-5">
         <p className="mb-3 leading-relaxed text-ink-2">
-          Scans may miss files, and downloads or PDF merges can fail.{' '}
+          Combine slides, notes, question banks, Q&amp;A, and MCQs. Scans may miss files, and downloads or PDF merges can fail.{' '}
           <a href="#/guide/materials" target="_blank" rel="noopener noreferrer" className="text-accent underline">Read the guide</a>
           {' '}for help. If you need more features, use the full{' '}
           <a href="https://github.com/AAK1767/PESUClaw" target="_blank" rel="noopener noreferrer" className="text-accent underline">PESUClaw extension</a>.

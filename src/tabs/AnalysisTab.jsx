@@ -10,8 +10,8 @@ function Chevron() {
 // A labelled cell: label is shown on phones only (desktop uses column headers).
 function Cell({ label, children, className = '' }) {
   return (
-    <div className={`flex flex-col items-center justify-center rounded-md bg-canvas p-2 md:block md:bg-transparent md:p-0 md:text-center ${className}`}>
-      <span className="mb-1 text-xs text-ink-3 md:hidden">{label}</span>
+    <div role="cell" className={`flex flex-col items-center justify-center rounded-md bg-canvas p-2 md:block md:bg-transparent md:p-0 md:text-center ${className}`}>
+      <span aria-hidden="true" className="mb-1 text-xs text-ink-3 md:hidden">{label}</span>
       {children}
     </div>
   );
@@ -206,15 +206,32 @@ export default function AnalysisTab({
 
   return (
     <div className="space-y-4">
-      {/* Target + range */}
-      <section className="panel panel-pad">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-semibold text-ink">SGPA target</h2>
-            <p className="text-sm text-ink-2">Set the SGPA you are aiming for.</p>
+      <section aria-labelledby="achievable-sgpa-heading" className="panel panel-pad grid gap-5 border-accent/25 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:gap-6">
+        <div className="min-w-0">
+          <h2 id="achievable-sgpa-heading" className="text-base font-semibold text-ink">Achievable SGPA</h2>
+          <p className="text-sm text-ink-2">Based on the marks you have entered.</p>
+          <div className="num mt-2 text-3xl font-semibold leading-none tracking-tight sm:text-4xl">
+            {sgpaRange.min} <span className="text-sm font-normal tracking-normal text-ink-2">to</span> {sgpaRange.max}
           </div>
-          <label className="flex items-center gap-3 rounded-md border border-line-strong bg-surface px-3 py-2">
-            <span className="text-sm text-ink-2">Target SGPA</span>
+          <div className="relative mt-4 h-2 rounded-full bg-raised" aria-hidden="true">
+            <div className="absolute h-full rounded-full bg-accent/30" style={{ left: `${rangeLeft}%`, right: `${rangeRight}%` }} />
+            <div className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded bg-ink" style={{ left: `${currentPos}%` }} />
+          </div>
+          <div className="num mt-2 flex justify-between text-xs text-ink-2">
+            <span aria-hidden="true">{sgpaRange.min}</span>
+            <span className="font-medium text-ink">Now {sgpa}</span>
+            <span aria-hidden="true">{sgpaRange.max}</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 border-t border-line pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+          <div>
+            <div className="text-xs font-medium text-ink-2">Momentum SGPA</div>
+            <div className="num mt-1 text-2xl font-semibold text-ink">{metrics.momentumSGPA}</div>
+            <p className="mt-1 text-xs text-ink-3">If your ESAs go as well as your ISAs have.</p>
+          </div>
+          <label>
+            <span className="label">Target SGPA</span>
             <input
               type="number"
               step="0.1"
@@ -226,52 +243,32 @@ export default function AnalysisTab({
                 const val = e.target.value;
                 setTargetSgpa(val === '' ? '' : parseFloat(val));
               }}
-              className="num w-16 border-none bg-transparent p-0 text-right text-xl font-semibold text-ink focus:outline-none focus:ring-0"
+              className="input num max-w-28 text-right font-semibold"
             />
           </label>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="inset p-4 md:col-span-2">
-            <div className="text-xs text-ink-3">Achievable range with the marks you have so far</div>
-            <div className="num mt-1 text-2xl font-semibold text-ink">
-              {sgpaRange.min} <span className="text-sm font-normal text-ink-3">to</span> {sgpaRange.max}
-            </div>
-            <div className="relative mt-3 h-2 rounded-full bg-raised">
-              <div className="absolute h-full rounded-full bg-accent/30" style={{ left: `${rangeLeft}%`, right: `${rangeRight}%` }} />
-              <div className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded bg-ink" style={{ left: `${currentPos}%` }} />
-            </div>
-            <div className="num mt-1.5 flex justify-between text-xs text-ink-3">
-              <span>{sgpaRange.min}</span>
-              <span className="font-medium text-ink">Now {sgpa}</span>
-              <span>{sgpaRange.max}</span>
-            </div>
-          </div>
-
-          <div className="inset p-4">
-            <div className="text-xs text-ink-3">Momentum SGPA</div>
-            <div className="num mt-1 text-2xl font-semibold text-ink">{metrics.momentumSGPA}</div>
-            <p className="mt-1 text-xs text-ink-3">If your ESAs go as well as your ISAs have.</p>
-          </div>
+          <a href="#/reverse" className="btn btn-secondary btn-sm col-span-2 justify-self-start">
+            Plan a target SGPA
+          </a>
         </div>
       </section>
 
       {/* Per-subject targets */}
       <section className="panel panel-pad">
         <div className="mb-3">
-          <h2 className="text-base font-semibold text-ink">ESA requirements by subject</h2>
+          <h2 id="esa-requirements-heading" className="text-base font-semibold text-ink">ESA requirements by subject</h2>
           <p className="text-sm text-ink-2">Marks needed in the ESA, based on how you are doing in the internals.</p>
         </div>
 
-        <div className="mb-1 hidden grid-cols-12 gap-2 border-b border-line pb-2 text-xs text-ink-3 md:grid">
-          <div className="col-span-4">Subject</div>
-          <div className="col-span-2 text-center">Momentum score</div>
-          <div className="col-span-2 text-center">To pass (40)</div>
-          <div className="col-span-2 text-center">For A (80)</div>
-          <div className="col-span-2 text-center">For S (90)</div>
+        <div role="table" aria-labelledby="esa-requirements-heading">
+        <div role="row" className="sr-only text-xs text-ink-3 md:not-sr-only md:mb-1 md:grid md:grid-cols-12 md:gap-2 md:border-b md:border-line md:pb-2">
+          <div role="columnheader" className="col-span-4">Subject</div>
+          <div role="columnheader" className="col-span-2 text-center">Momentum score</div>
+          <div role="columnheader" className="col-span-2 text-center">To pass (40)</div>
+          <div role="columnheader" className="col-span-2 text-center">For A (80)</div>
+          <div role="columnheader" className="col-span-2 text-center">For S (90)</div>
         </div>
 
-        <div className="space-y-2.5 md:space-y-0">
+        <div role="rowgroup" className="space-y-2.5 md:space-y-0">
           {metrics.analysisData.map((d) => {
             const sub = subjects.find((s) => s.id === d.id);
             const reqPass = getRequiredESAForGrade(sub, 40, true, { useMomentumIsa2: true, useMomentumInternals: true });
@@ -283,14 +280,14 @@ export default function AnalysisTab({
             return (
               <div
                 key={d.id}
-                className="rounded-lg border border-line p-3 md:grid md:grid-cols-12 md:items-center md:gap-2 md:rounded-none md:border-0 md:border-b md:px-0 md:py-3 md:last:border-b-0"
+                role="row"
+                className="grid grid-cols-2 gap-2 rounded-lg border border-line p-3 md:grid-cols-12 md:items-center md:rounded-none md:border-0 md:border-b md:px-0 md:py-3 md:last:border-b-0"
               >
-                <div className="mb-3 truncate text-sm font-semibold text-ink md:col-span-4 md:mb-0" title={d.name}>
+                <div role="rowheader" className="col-span-2 mb-1 truncate text-sm font-semibold text-ink md:col-span-4 md:mb-0" title={d.name}>
                   {d.name}
                   <span className="ml-2 text-xs font-normal text-ink-3">{d.credits} cr</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 md:contents">
                   <Cell label="Momentum score" className="md:col-span-2">
                     <span className="num text-lg font-semibold text-ink md:text-base">{d.momentumScore}</span>
                     {d.momentumIsa2Marks !== null && (
@@ -315,10 +312,10 @@ export default function AnalysisTab({
                   <Cell label="For S (90)" className="md:col-span-2">
                     {renderEsaCell(d.reqS, d.reqSMin, 90, d.reqSRequiresRounding, d.id)}
                   </Cell>
-                </div>
               </div>
             );
           })}
+        </div>
         </div>
 
         <div className="notice notice-info mt-4 flex items-start gap-2 text-xs">

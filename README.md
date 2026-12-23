@@ -309,7 +309,7 @@ pes-sgpa-calculator/
 - **Framework:** React 19.2 with Hooks & Function Components
 - **Build Tool:** Vite 7.2 (Lightning-fast dev server with proxy support)
 - **Styling:** Tailwind CSS 3.4 + PostCSS & Autoprefixer
-- **Animations:** Framer Motion 12.3
+- **Animations:** CSS with system reduced-motion support
 - **Icons:** Lucide React 0.561
 - **Analytics:** Vercel Analytics & Speed Insights
 - **Storage:** Browser localStorage (no backend database required)

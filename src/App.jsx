@@ -1,21 +1,15 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import React, { lazy, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { changeWeight, restoreWeights, withSeWeights } from './utils/subjectWeights';
 import SubjectsTab from './tabs/SubjectsTab';
-import AnalysisTab from './tabs/AnalysisTab';
-import ReverseTab from './tabs/ReverseTab';
-import AttendanceTab from './tabs/AttendanceTab';
-import CgpaTab from './tabs/CgpaTab';
-import GuideTab from './tabs/GuideTab';
-import PesuAcademyTab from './tabs/PesuAcademyTab';
 import { trackEvent, setUserProperties } from './utils/analytics';
 import { getCalculatorPresetName, getImportedPesuPreset, getPesuPresetAnalytics } from './utils/pesuAnalytics';
 import { isRecord, makeBackup, readBackup, restoreBackup } from './utils/backup';
 import { clearPESUStorage, isPESUCacheFresh, readFreshPESUStorage } from './utils/pesuStorage';
 import { AppHeader, MobileNav } from './components/AppNav';
 import { ToffeeModal, FeedbackModal } from './components/SupportModals';
+import RouteContent from './components/RouteContent';
 import { NAV_ITEMS } from './constants/navigation';
 
 import {
@@ -51,6 +45,13 @@ import {
 } from './utils/attendanceCalculations';
 
 
+const AnalysisTab = lazy(() => import('./tabs/AnalysisTab'));
+const ReverseTab = lazy(() => import('./tabs/ReverseTab'));
+const AttendanceTab = lazy(() => import('./tabs/AttendanceTab'));
+const CgpaTab = lazy(() => import('./tabs/CgpaTab'));
+const GuideTab = lazy(() => import('./tabs/GuideTab'));
+const PesuAcademyTab = lazy(() => import('./tabs/PesuAcademyTab'));
+
 const CIE_L1_NAMES = new Set([
   'CIE L1',
   'CIE - Level 1',
@@ -70,7 +71,7 @@ export default function PES_Universal_Calculator() {
   const reportedPesuPresets = useRef(new Set());
   const reportedDefaultPreset = useRef(false);
   const targetSgpaEditTab = useRef(null);
-  const MotionDiv = motion.div;
+  const mainRef = useRef(null);
 
   // --- Theme State ---
 
@@ -207,7 +208,7 @@ export default function PES_Universal_Calculator() {
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('pes_theme_v2', next); } catch { /* storage unavailable */ }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'dark' ? '#111211' : '#f5f2eb');
+    if (meta) meta.setAttribute('content', next === 'dark' ? '#111211' : '#f5f6f0');
   };
 
   // Pure-black (AMOLED) variant of the dark theme.
@@ -276,6 +277,9 @@ export default function PES_Universal_Calculator() {
     const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
     return validTabs.includes(hash) ? hash : 'subjects';
   });
+  const [hasOpenedAcademy, setHasOpenedAcademy] = useState(() => (
+    activeTab === 'attendance' || activeTab === 'pesu' || Boolean(pesuProfile)
+  ));
 
   const updateTargetSgpa = (value) => {
     targetSgpaEditTab.current = activeTab;
@@ -287,6 +291,7 @@ export default function PES_Universal_Calculator() {
       const hash = currentTab();
       const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
       if (validTabs.includes(hash)) {
+        if (hash === 'attendance' || hash === 'pesu') setHasOpenedAcademy(true);
         setActiveTab(hash);
       } else {
         // Redirection fix: Update hash in address bar if it is invalid or empty
@@ -327,8 +332,8 @@ export default function PES_Universal_Calculator() {
     const saved = localStorage.getItem('pes_reverse_locked_subjects');
     return saved ? JSON.parse(saved) : {};
   });
-  const [showToffeeModal, setShowToffeeModal] = useState(false);
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [toffeeTrigger, setToffeeTrigger] = useState(null);
+  const [feedbackTrigger, setFeedbackTrigger] = useState(null);
   // Feedback form state and submit logic live inside <FeedbackModal />.
 
   const ATTENDANCE_MIN_PERCENT = 75;
@@ -679,16 +684,16 @@ export default function PES_Universal_Calculator() {
 
   // --- Google Analytics Modal Open Tracking ---
   useEffect(() => {
-    if (showToffeeModal) {
+    if (toffeeTrigger) {
       trackEvent('toffee_modal_open');
     }
-  }, [showToffeeModal]);
+  }, [toffeeTrigger]);
 
   useEffect(() => {
-    if (showFeedbackModal) {
+    if (feedbackTrigger) {
       trackEvent('feedback_modal_open');
     }
-  }, [showFeedbackModal]);
+  }, [feedbackTrigger]);
 
   // --- Google Analytics Target SGPA Tracking ---
   useEffect(() => {
@@ -1638,10 +1643,10 @@ export default function PES_Universal_Calculator() {
     };
   }, [subjects, marks, getGradePoint]);
 
-  const metrics = calculateAnalysis();
-  const strategy = getSmartSuggestionsPure(subjects, marks, targetSgpa);
-  const reverseResults = calculateReverseRequirements();
-  const minimumPassingTable = getMinimumPassingTable();
+  const metrics = activeTab === 'analysis' ? calculateAnalysis() : null;
+  const strategy = activeTab === 'analysis' ? getSmartSuggestionsPure(subjects, marks, targetSgpa) : null;
+  const reverseResults = activeTab === 'reverse' ? calculateReverseRequirements() : null;
+  const minimumPassingTable = activeTab === 'analysis' || activeTab === 'reverse' ? getMinimumPassingTable() : null;
 
   // Grade Distribution Calculation
   const gradeDistribution = useMemo(() => {
@@ -1675,6 +1680,17 @@ export default function PES_Universal_Calculator() {
 
   return (
     <div className="app-frame min-h-screen bg-canvas pb-24 font-sans text-ink lg:pb-8">
+      <a
+        className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:px-3.5 focus:py-2"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current.focus({ preventScroll: true });
+          mainRef.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }}
+      >
+        Skip to main content
+      </a>
       <AppHeader
         activeTab={activeTab}
         partial={startedCount > 0 && Object.values(gradeDistribution).reduce((a, b) => a + b, 0) < subjects.length}
@@ -1686,49 +1702,46 @@ export default function PES_Universal_Calculator() {
         onToggleLayout={isDesktop ? toggleLayout : undefined}
         amoled={amoled}
         onToggleAmoled={toggleAmoled}
-        onFeedback={() => setShowFeedbackModal(true)}
+        onFeedback={(event) => setFeedbackTrigger(event.currentTarget)}
       />
 
-      {/* ==================== PESU ACADEMY TAB ==================== */}
-      {/*
-        Rendered OUTSIDE (and before) the keyed motion.div below. That wrapper is keyed
-        on activeTab, so React remounts its ENTIRE subtree on every tab switch — which
-        would wipe this tab's in-memory login/profile/portal state each time. Keeping the
-        PESU tab here — always mounted, merely CSS-hidden when inactive — preserves the
-        fetched data, per-subject edits, and the selected sub-tab across tab switches.
-      */}
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="scroll-mt-14">
+      {/* Keep Academy mounted after its first use so syncing and tab state persist. */}
       <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${activeTab === 'pesu' ? '' : 'hidden'}`}>
         {activeTab === 'pesu' && (
           <div className="page-heading">
             <h1 className="page-title">{activeNav.title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-ink-2">{activeNav.blurb}</p>
+            <p className="mt-1 max-w-2xl text-sm text-ink-2">
+              {pesuProfile ? 'View your timetable, attendance, results and course materials.' : activeNav.blurb}
+            </p>
           </div>
         )}
-        <PesuAcademyTab
-          shouldAutoSync={activeTab === 'attendance' || activeTab === 'pesu'}
-          themeClasses={themeClasses}
-          loadPreset={loadPreset}
-          setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}
-          onSendToPlanner={sendToAttendancePlanner}
-          subjects={subjects}
-          marks={marks}
-          onImportResults={importResultsToSubjects}
-          pesuProfile={pesuProfile}
-          setPesuProfile={setPesuProfile}
-          portalData={portalData}
-          setPortalData={setPortalData}
-          lastSynced={lastSynced}
-          setLastSynced={setLastSynced}
-          pesuSync={pesuSync}
-        />
+        {hasOpenedAcademy && (
+          <RouteContent title="PESU Academy">
+            <PesuAcademyTab
+              shouldAutoSync={activeTab === 'attendance' || activeTab === 'pesu'}
+              themeClasses={themeClasses}
+              loadPreset={loadPreset}
+              setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}
+              onSendToPlanner={sendToAttendancePlanner}
+              subjects={subjects}
+              marks={marks}
+              onImportResults={importResultsToSubjects}
+              pesuProfile={pesuProfile}
+              setPesuProfile={setPesuProfile}
+              portalData={portalData}
+              setPortalData={setPortalData}
+              lastSynced={lastSynced}
+              setLastSynced={setLastSynced}
+              pesuSync={pesuSync}
+            />
+          </RouteContent>
+        )}
       </div>
 
-      <MotionDiv
+      <div
         key={activeTab}
-        className="mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.15 }}
+        className="route-content mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8"
       >
         {activeTab !== 'pesu' && (
           <div className="page-heading">
@@ -1737,6 +1750,7 @@ export default function PES_Universal_Calculator() {
           </div>
         )}
 
+        <RouteContent title={activeNav.title}>
         {/* ==================== SUBJECTS TAB ==================== */}
         {activeTab === 'subjects' && (
           <SubjectsTab
@@ -1762,7 +1776,7 @@ export default function PES_Universal_Calculator() {
             SemesterPresets={SemesterPresets}
             GradeMap={GradeMap}
             GradingSchemes={GradingSchemes}
-            metrics={metrics}
+            totalCredits={subjects.reduce((sum, subject) => sum + subject.credits, 0)}
             semesterName={activePresetName}
             sgpaRange={sgpaRange}
             startedCount={startedCount}
@@ -1901,28 +1915,21 @@ export default function PES_Universal_Calculator() {
           />
         )}
 
-        {/*
-          NOTE: The PESU Academy tab is NOT rendered here. It lives OUTSIDE this
-          motion.div (just above it) because this wrapper is keyed on activeTab and
-          therefore remounts its whole subtree on every tab switch — which would wipe
-          the PESU tab's in-memory login/profile/portal state. See the always-mounted
-          block above the navigation's content wrapper.
-        */}
-
         {/* ==================== GUIDE TAB ==================== */}
         {activeTab === 'guide' && (
           <GuideTab
             themeClasses={themeClasses}
-            setShowToffeeModal={setShowToffeeModal}
+            onOpenToffee={(event) => setToffeeTrigger(event.currentTarget)}
           />
         )}
+        </RouteContent>
 
         {/* Footer */}
         <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-ink-3">
           {activeTab !== 'guide' && (
             <p className="mb-3">
               Found an issue or have an idea?{' '}
-              <button type="button" onClick={() => setShowFeedbackModal(true)}
+              <button type="button" onClick={(event) => setFeedbackTrigger(event.currentTarget)}
                 className="py-1 text-ink-2 underline underline-offset-4 hover:text-ink">
                 Share feedback
               </button>
@@ -1932,18 +1939,18 @@ export default function PES_Universal_Calculator() {
           <p>PES SGPA Calculator v1.2.0 · Made by AAK · © Dec 2026</p>
           <button
             type="button"
-            onClick={() => setShowToffeeModal(true)}
+            onClick={(event) => setToffeeTrigger(event.currentTarget)}
             className="mt-2 text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
           >
             Buy me a toffee
           </button>
         </footer>
 
-        {showToffeeModal && <ToffeeModal onClose={() => setShowToffeeModal(false)} />}
-        {showFeedbackModal && <FeedbackModal onClose={() => setShowFeedbackModal(false)} />}
+      </div>
+      </main>
 
-      </MotionDiv>
-
+      {toffeeTrigger && <ToffeeModal returnFocusTo={toffeeTrigger} onClose={() => setToffeeTrigger(null)} />}
+      {feedbackTrigger && <FeedbackModal returnFocusTo={feedbackTrigger} onClose={() => setFeedbackTrigger(null)} />}
       <MobileNav activeTab={activeTab} />
       <Analytics />
       <SpeedInsights />

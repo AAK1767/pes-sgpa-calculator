@@ -43,6 +43,7 @@ export default {
         'grade-d': token('grade-d'),
         'grade-e': token('grade-e'),
         'grade-f': token('grade-f'),
+        'grade-low-ink': token('grade-low-ink'),
       },
       animation: {
         'fade-in': 'fadeIn 0.2s ease-out',

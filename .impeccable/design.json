@@ -1,0 +1,567 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T15:38:07.264Z",
+  "title": "Design System: PESU Calculator",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Paper canvas",
+        "canonical": "#f5f6f0",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#21221f",
+          "#3d3e39",
+          "#5b5b56",
+          "#7a7b76",
+          "#9b9c97",
+          "#c1c1be",
+          "#eeefed"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Panel surface",
+        "canonical": "#fffefa",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#222220",
+          "#3e3d3a",
+          "#5c5b57",
+          "#7b7a77",
+          "#9c9b98",
+          "#c1c1be",
+          "#efeeed"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised surface",
+        "canonical": "#eaeee5",
+        "tonalRamp": [
+          "#0b0c09",
+          "#21221e",
+          "#3c3e38",
+          "#595c55",
+          "#787c74",
+          "#999d96",
+          "#bfc2bc",
+          "#eeefec"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Quiet border",
+        "canonical": "#d5dcd1",
+        "tonalRamp": [
+          "#0a0c09",
+          "#20231e",
+          "#3a3f37",
+          "#575d54",
+          "#767d73",
+          "#989d95",
+          "#bec2bc",
+          "#edefeb"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Control border",
+        "canonical": "#beb7a8",
+        "tonalRamp": [
+          "#0d0b07",
+          "#25211a",
+          "#423d32",
+          "#605a4d",
+          "#807a6c",
+          "#a09b8f",
+          "#c5c0b7",
+          "#f1eee9"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Primary ink",
+        "canonical": "#1c1a16",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#23211f",
+          "#3f3d39",
+          "#5d5a56",
+          "#7c7a75",
+          "#9d9b97",
+          "#c2c1bd",
+          "#efeeec"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Secondary ink",
+        "canonical": "#4e4940",
+        "tonalRamp": [
+          "#0c0b08",
+          "#24211c",
+          "#413d35",
+          "#5f5a51",
+          "#7f7a70",
+          "#9f9b92",
+          "#c4c0ba",
+          "#f0eeea"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Muted ink",
+        "canonical": "#706a5f",
+        "tonalRamp": [
+          "#0d0b08",
+          "#24211b",
+          "#413c34",
+          "#605a4f",
+          "#807a6e",
+          "#a09b91",
+          "#c4c0b9",
+          "#f0eeea"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Forest green",
+        "canonical": "#106552",
+        "tonalRamp": [
+          "#000f0a",
+          "#032820",
+          "#12473a",
+          "#186a56",
+          "#3f8a76",
+          "#6daa97",
+          "#a0ccbe",
+          "#ddf5ed"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Text on accent",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#222222",
+          "#3d3d3d",
+          "#5b5b5b",
+          "#7a7a7a",
+          "#9b9b9b",
+          "#c1c1c1",
+          "#eeeeee"
+        ]
+      },
+      "good": {
+        "role": "success",
+        "displayName": "Success green",
+        "canonical": "#247842",
+        "tonalRamp": [
+          "#001004",
+          "#022a11",
+          "#104925",
+          "#146d37",
+          "#3d8e56",
+          "#6cad7d",
+          "#9fcfaa",
+          "#dcf7e1"
+        ]
+      },
+      "warn": {
+        "role": "warning",
+        "displayName": "Warning amber",
+        "canonical": "#a0640a",
+        "tonalRamp": [
+          "#130901",
+          "#301d06",
+          "#563507",
+          "#7f4e05",
+          "#a86b18",
+          "#c48f54",
+          "#e1b98e",
+          "#feebd7"
+        ]
+      },
+      "bad": {
+        "role": "error",
+        "displayName": "Error red",
+        "canonical": "#b83026",
+        "tonalRamp": [
+          "#1e0000",
+          "#450403",
+          "#71150f",
+          "#a71c15",
+          "#cd4538",
+          "#e87465",
+          "#f7ab9f",
+          "#fde9e6"
+        ]
+      },
+      "grade-s": {
+        "role": "grade",
+        "displayName": "Grade S",
+        "canonical": "#1f8a54",
+        "tonalRamp": [
+          "#000f05",
+          "#022a15",
+          "#0f492b",
+          "#136c40",
+          "#279059",
+          "#60af7f",
+          "#98d0ac",
+          "#d9f8e3"
+        ]
+      },
+      "grade-a": {
+        "role": "grade",
+        "displayName": "Grade A",
+        "canonical": "#569634",
+        "tonalRamp": [
+          "#040f00",
+          "#102904",
+          "#1e4900",
+          "#366a18",
+          "#4d8d2a",
+          "#77ad5e",
+          "#a6cf94",
+          "#e0f7d6"
+        ]
+      },
+      "grade-b": {
+        "role": "grade",
+        "displayName": "Grade B",
+        "canonical": "#8a8e1c",
+        "tonalRamp": [
+          "#0c0c00",
+          "#222403",
+          "#3e4010",
+          "#5d5f16",
+          "#7d8028",
+          "#9da24e",
+          "#c2c78a",
+          "#eff2d1"
+        ]
+      },
+      "grade-c": {
+        "role": "grade",
+        "displayName": "Grade C",
+        "canonical": "#be820c",
+        "tonalRamp": [
+          "#120901",
+          "#2e1e06",
+          "#523707",
+          "#7a5204",
+          "#a16f18",
+          "#c39143",
+          "#e0ba84",
+          "#feecd2"
+        ]
+      },
+      "grade-d": {
+        "role": "grade",
+        "displayName": "Grade D",
+        "canonical": "#c86418",
+        "tonalRamp": [
+          "#170600",
+          "#371803",
+          "#622b00",
+          "#894617",
+          "#bd5a02",
+          "#d8834e",
+          "#f2b08a",
+          "#feeadf"
+        ]
+      },
+      "grade-e": {
+        "role": "grade",
+        "displayName": "Grade E",
+        "canonical": "#cd4632",
+        "tonalRamp": [
+          "#1c0201",
+          "#450501",
+          "#711609",
+          "#a71d0a",
+          "#cd4632",
+          "#e87561",
+          "#ffa696",
+          "#fde9e5"
+        ]
+      },
+      "grade-f": {
+        "role": "grade",
+        "displayName": "Grade F",
+        "canonical": "#af2323",
+        "tonalRamp": [
+          "#1e0001",
+          "#450405",
+          "#721313",
+          "#a7191c",
+          "#ce433d",
+          "#e97369",
+          "#f7aaa1",
+          "#fde9e6"
+        ]
+      },
+      "rail": {
+        "role": "navigation",
+        "displayName": "Forest rail",
+        "canonical": "#173e35",
+        "tonalRamp": [
+          "#040e0b",
+          "#102621",
+          "#24443c",
+          "#3d645a",
+          "#5c8479",
+          "#82a49a",
+          "#aec7c0",
+          "#e4f2ee"
+        ]
+      },
+      "rail-text": {
+        "role": "navigation",
+        "displayName": "Rail text",
+        "canonical": "#d2e4da",
+        "tonalRamp": [
+          "#080c0a",
+          "#1b241f",
+          "#34413a",
+          "#505f57",
+          "#6f7f76",
+          "#919f97",
+          "#b9c4be",
+          "#eaf0ed"
+        ]
+      },
+      "rail-hover": {
+        "role": "navigation",
+        "displayName": "Rail hover",
+        "canonical": "#235144",
+        "tonalRamp": [
+          "#020e0a",
+          "#0d2720",
+          "#1f453a",
+          "#376557",
+          "#578577",
+          "#7ea598",
+          "#abc9be",
+          "#e3f3ed"
+        ]
+      },
+      "rail-current": {
+        "role": "navigation",
+        "displayName": "Pale green selection",
+        "canonical": "#d9efbe",
+        "tonalRamp": [
+          "#080d03",
+          "#1c250d",
+          "#344320",
+          "#506237",
+          "#6f8256",
+          "#91a27c",
+          "#b9c7a9",
+          "#eaf2e1"
+        ]
+      },
+      "rail-current-ink": {
+        "role": "navigation",
+        "displayName": "Selected rail text",
+        "canonical": "#193b2d",
+        "tonalRamp": [
+          "#040e09",
+          "#13261e",
+          "#284438",
+          "#416354",
+          "#608473",
+          "#85a495",
+          "#b0c7bc",
+          "#e5f2ec"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "The top-level heading on each app page."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "The main application type stack and default reading size."
+      },
+      "panel-title": {
+        "displayName": "Panel title",
+        "purpose": "Titles inside panels and dialogs."
+      },
+      "body-small": {
+        "displayName": "Compact body",
+        "purpose": "Control labels, explanatory copy, and table values."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Compact form labels and supporting values."
+      },
+      "mono": {
+        "displayName": "Monospace",
+        "purpose": "Keyboard shortcuts and other utility text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sm",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Selected segments."
+      },
+      {
+        "name": "lg",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Header overflow menu."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-duration",
+        "value": "150ms",
+        "purpose": "Shared control transitions."
+      },
+      {
+        "name": "control-ease",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Tailwind transition timing on buttons, switching modes, and disclosure chevrons."
+      },
+      {
+        "name": "page-fade",
+        "value": "150ms",
+        "purpose": "CSS page content fade on route change when reduced motion is off."
+      },
+      {
+        "name": "reduced-duration",
+        "value": "0.01ms",
+        "purpose": "Global CSS animation and transition override when reduced motion is requested."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Accent-filled action from the attendance sign-in panel.",
+      "html": "<button class=\"ds-button\" type=\"button\">Sign in to PESU Academy</button>",
+      "css": ".ds-button { box-sizing: border-box; display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgb(var(--accent, 16 101 82)); border-radius: 6px; padding: 8px 14px; background: rgb(var(--accent, 16 101 82)); color: rgb(var(--accent-ink, 255 255 255)); font: 500 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-button:enabled:hover, .ds-button:enabled:active { filter: brightness(1.1); }\n.ds-button:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }\n.ds-button:disabled { pointer-events: none; opacity: .4; }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined control used for preset selection and other secondary actions.",
+      "html": "<button class=\"ds-button\" type=\"button\">Load a preset <svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button>",
+      "css": ".ds-button { box-sizing: border-box; display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgb(var(--line-strong, 190 183 168)); border-radius: 6px; padding: 8px 14px; background: rgb(var(--surface, 255 254 250)); color: rgb(var(--ink, 28 26 22)); font: 500 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-button:enabled:hover, .ds-button:enabled:active { background: rgb(var(--raised, 234 238 229)); }\n.ds-button:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }\n.ds-button:disabled { pointer-events: none; opacity: .4; }"
+    },
+    {
+      "name": "Ghost button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet action with a raised hover fill.",
+      "html": "<button class=\"ds-button\" type=\"button\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a7 7 0 0 1-7 7H8l-4 3v-8a7 7 0 0 1 7-7h2a7 7 0 0 1 7 5z\"/></svg> Send feedback</button>",
+      "css": ".ds-button { box-sizing: border-box; display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 6px; padding: 8px 14px; background: transparent; color: rgb(var(--ink-2, 78 73 64)); font: 500 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-button:enabled:hover, .ds-button:enabled:active { background: rgb(var(--raised, 234 238 229)); color: rgb(var(--ink, 28 26 22)); }\n.ds-button:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }\n.ds-button:disabled { pointer-events: none; opacity: .4; }"
+    },
+    {
+      "name": "Danger button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Red-accented control for a destructive action.",
+      "html": "<button class=\"ds-button\" type=\"button\">Reset all marks</button>",
+      "css": ".ds-button { box-sizing: border-box; display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgb(var(--bad, 184 48 38) / 0.4); border-radius: 6px; padding: 8px 14px; background: transparent; color: rgb(var(--bad, 184 48 38)); font: 500 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-button:enabled:hover, .ds-button:enabled:active { background: rgb(var(--bad, 184 48 38) / 0.1); }\n.ds-button:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }\n.ds-button:disabled { pointer-events: none; opacity: .4; }"
+    },
+    {
+      "name": "Labeled input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A visible label and a responsive numeric field using the shared input style.",
+      "html": "<label class=\"ds-label\" for=\"ds-attended\">Classes you attended</label><input class=\"ds-input\" id=\"ds-attended\" type=\"number\" inputmode=\"numeric\" placeholder=\"e.g. 48\">",
+      "css": ".ds-label { display: block; margin-bottom: 4px; color: rgb(var(--ink-2, 78 73 64)); font: 500 12px/16px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; }\n.ds-input { box-sizing: border-box; width: 100%; border: 1px solid rgb(var(--line-strong, 190 183 168)); border-radius: 6px; padding: 8px 10px; background: rgb(var(--surface, 255 254 250)); color: rgb(var(--ink, 28 26 22)); font: 400 16px/1.5 \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-input::placeholder { color: rgb(var(--ink-3, 112 106 95)); }\n.ds-input:focus { border-color: rgb(var(--accent, 16 101 82)); outline: none; box-shadow: 0 0 0 2px rgb(var(--accent, 16 101 82) / 0.25); }\n@media (min-width: 768px) { .ds-input { font-size: 14px; } }"
+    },
+    {
+      "name": "Desktop rail links",
+      "kind": "nav",
+      "refersTo": "rail-link-current",
+      "description": "Forest-green navigation with a pale green current page.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Pages\"><a class=\"ds-rail-link\" href=\"#/subjects\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14M3 18V4c4-1 7 0 9 3 2-3 5-4 9-3v14c-4-1-7 0-9 3-2-3-5-4-9-3z\"/></svg> Subjects</a><a class=\"ds-rail-link\" href=\"#/attendance\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/></svg> Attendance</a></nav>",
+      "css": ".ds-rail { box-sizing: border-box; display: grid; gap: .3rem; width: 212px; padding: 1.3rem .85rem; background: #173e35; font: 400 15px/1.5 \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; }\n.ds-rail-link { display: flex; align-items: center; gap: .85rem; padding: .75rem .85rem; border-radius: .55rem; color: #d2e4da; text-decoration: none; }\n.ds-rail-link:hover, .ds-rail-link:active { background: #235144; }\n.ds-rail-link[aria-current=\"page\"] { background: #d9efbe; color: #193b2d; font-weight: 650; }\n.ds-rail-link:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Metadata chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Short metadata alongside a subject or result.",
+      "html": "<span class=\"ds-chip\">Scaled from 120%</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; border: 1px solid rgb(var(--line, 213 220 209)); border-radius: 4px; padding: 2px 6px; background: rgb(var(--raised, 234 238 229)); color: rgb(var(--ink-2, 78 73 64)); font: 500 12px/16px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; }"
+    },
+    {
+      "name": "Attendance panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat bordered surface grouping related attendance details.",
+      "html": "<section class=\"ds-panel\"><h3 class=\"ds-panel-title\">Current attendance</h3><p class=\"ds-panel-copy\">Your attendance now, and how many classes you can miss in a row.</p></section>",
+      "css": ".ds-panel { box-sizing: border-box; border: 1px solid rgb(var(--line, 213 220 209)); border-radius: 12px; padding: 16px; background: rgb(var(--surface, 255 254 250)); color: rgb(var(--ink, 28 26 22)); font: 400 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; }\n.ds-panel-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }\n.ds-panel-copy { margin: 4px 0 0; color: rgb(var(--ink-2, 78 73 64)); }\n@media (min-width: 768px) { .ds-panel { padding: 20px; } }"
+    },
+    {
+      "name": "Segmented switcher",
+      "kind": "custom",
+      "refersTo": "segment-selected",
+      "description": "Raised switcher track and selected surface for a pair of calculator modes.",
+      "html": "<div class=\"ds-segments\" role=\"group\" aria-label=\"Quick calculator mode\"><button class=\"ds-segment\" type=\"button\" aria-pressed=\"true\">Grade selection</button><button class=\"ds-segment\" type=\"button\" aria-pressed=\"false\">Subject forecast</button></div>",
+      "css": ".ds-segments { display: inline-flex; flex-wrap: wrap; gap: 4px; border: 1px solid rgb(var(--line, 213 220 209)); border-radius: 8px; padding: 4px; background: rgb(var(--raised, 234 238 229)); }\n.ds-segment { border: 0; border-radius: 6px; padding: 6px 12px; background: transparent; color: rgb(var(--ink-2, 78 73 64)); font: 500 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-segment:hover, .ds-segment:active { color: rgb(var(--ink, 28 26 22)); }\n.ds-segment[aria-pressed=\"true\"] { color: rgb(var(--ink, 28 26 22)); background: rgb(var(--surface, 255 254 250)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }\n.ds-segment:focus-visible { outline: 2px solid rgb(var(--accent, 16 101 82)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Semester summary",
+      "kind": "custom",
+      "refersTo": "semester-summary",
+      "description": "SGPA or range beside the current semester, credits, and labeled progress.",
+      "html": "<section class=\"ds-summary\" aria-label=\"Semester overview\"><div><div class=\"ds-label\">Semester SGPA</div><div class=\"ds-result\">—</div><div class=\"ds-caption\">Enter your first mark to start</div></div><div><div class=\"ds-summary-line\"><strong>Physics Cycle</strong><span>24 credits</span></div><div class=\"ds-progress\" aria-label=\"0 of 6 subjects complete\"><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=\"ds-summary-line ds-caption\"><span>0 of 6 subjects started · 0 complete</span><span>Target 9</span></div></div></section>",
+      "css": ".ds-summary { box-sizing: border-box; display: grid; gap: 1.3rem; padding: clamp(1rem, 2.4vw, 1.75rem); border: 1px solid rgb(var(--accent, 16 101 82) / 0.23); border-radius: .9rem; background: linear-gradient(110deg, rgb(var(--accent, 16 101 82) / 0.10), rgb(var(--surface, 255 254 250)) 75%); color: rgb(var(--ink, 28 26 22)); font: 400 14px/20px \"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, Roboto, \"Helvetica Neue\", Arial, sans-serif; }\n.ds-result { margin: 4px 0; font-weight: 600; font-size: 36px; line-height: 40px; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }\n.ds-label { font-weight: 500; color: rgb(var(--ink-2, 78 73 64)); }\n.ds-caption { font-size: 12px; line-height: 16px; color: rgb(var(--ink-2, 78 73 64)); }\n.ds-summary-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }\n.ds-progress { display: flex; gap: 4px; height: 8px; margin: .75rem 0; }\n.ds-progress span { flex: 1; border-radius: 3px; background: rgb(var(--line, 213 220 209)); }\n@media (min-width: 640px) { .ds-summary { grid-template-columns: 1fr 1.2fr; align-items: center; } .ds-result { font-size: 48px; line-height: 1; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Semester planner",
+    "overview": "PESU Calculator has the feel of a semester planner. Georgia headings sit above paper-toned surfaces, fine dividers, and compact tools. The forest-green desktop rail gives grades, attendance, and PESU Academy a consistent place in the app.\n\nFor future refinements, bring more of the dashboard structure into each page. Make key results easier to scan, keep related controls close together, and use the desktop rail as a consistent anchor. Keep the planner’s paper-like surfaces and restrained color.",
+    "keyCharacteristics": [
+      "Serif page titles and compact system-sans controls.",
+      "Flat, bordered panels with a subtle accent wash on the semester summary.",
+      "A fixed desktop rail and persistent bottom navigation on smaller screens.",
+      "Tabular results, labeled progress, and an ordered grade scale."
+    ],
+    "rules": [],
+    "dos": [
+      "Do use theme tokens for shared UI and review them in light, dark, and pure black.",
+      "Do use `.num` for comparable figures and keep the unit, target, or estimate label near the value.",
+      "Do reuse the shared panel, button, input, and disclosure classes and keep their focus and selected states.",
+      "Do use text or an icon alongside color for grades, warnings, and validation."
+    ],
+    "donts": [
+      "Don't reuse grade colors as generic decoration. Each color represents a grade.",
+      "Don't apply menu elevation to routine panels or to nested data blocks.",
+      "Don't replace the active navigation state with text color alone. Keep its fill and the mobile top indicator."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "bed9203e3ffdfb298794dd37eef5210b19a5888c2b798395f897347a9417b7e8"
+  }
+}
