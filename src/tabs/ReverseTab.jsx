@@ -154,9 +154,6 @@ export default function ReverseTab({
         {(shuffledResults || reverseResults.results).map((sub, i) => {
           const baseSubject = subjects.find((s) => s.id === sub.id);
           const baseMetrics = baseSubject ? getSubjectMetrics(baseSubject) : null;
-          const m = marks[sub.id] || {};
-          const hasEsa = m.esa !== '' && m.esa !== undefined && !isNaN(parseFloat(m.esa));
-          const isManualLock = lockedSubjects[sub.id] !== undefined && !sub.isHardLocked;
 
           const isa2Label = baseSubject?.customConfig?.labels?.isa2 || 'ISA 2';
           const assignmentLabel = baseSubject?.customConfig?.labels?.assignment || 'Assignment';
@@ -164,7 +161,6 @@ export default function ReverseTab({
           const labLabel = baseSubject?.customConfig?.labels?.lab || 'Lab';
 
           const assumptions = [];
-          if (!hasEsa && !isManualLock) assumptions.push('ESA estimated');
           if (baseMetrics?.momentumIsa2Marks !== null) assumptions.push(`${isa2Label} projected`);
           if (baseMetrics?.momentumAssignmentMarks !== null) assumptions.push(`${assignmentLabelShort} full marks`);
           if (baseMetrics?.momentumLabMarks !== null) assumptions.push(`${labLabel} full marks`);
