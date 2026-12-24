@@ -69,7 +69,7 @@
 - **Course Materials** - Download slides, notes, assignments, question banks and answers from your courses. Merge PDFs or keep the originals in a ZIP.
 - **MCQ Practice** - Practise by unit, check your answers in the browser and export a PDF with PESU's answer key.
 - **Direct Portal Sync** - Log in with your PESU Academy credentials to fetch live profile, timetable, attendance, and academic events
-- **Automatic Refresh** - The calculator syncs when you open Attendance or PESU Academy, including on reload. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
+- **Automatic Refresh** - Saved Academy sessions sync when you open PESU Account, Attendance or PESU Academy, including on reload. Refresh buttons and tools that request Academy data can also update it on demand. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
 - **Seating Info** - View exam dates, times, blocks, and terminals from the PESU web portal. Current and upcoming exams stay above completed exams.
 - **One-Click Results Import** - Automatically detect semester presets, map subjects, and load ISA/ESA scores into the calculator
 - **Interactive Attendance Planner** - Use the live timetable and calendar data to model bunked days, safe margins, and class recovery across the semester
@@ -155,7 +155,8 @@ npm run preview  # Preview the build locally
 | **Reverse Calc** | Set target SGPA, lock fixed subjects, see required ESA scores with multiple strategy paths |
 | **CGPA** | Calculate cumulative GPA across semesters (up to 8 semesters), track progress toward target |
 | **Attendance** | Track classes and plan attendance with the shared baseline, class-left planner, miss-impact planner, and live timetable projections |
-| **PESU Academy** | Sign in to fetch your branch/semester data, timetable, attendance, calendar, and import results directly into the calculator |
+| **PESU Academy** | Find course materials, practise MCQs, check seating and import results into the calculator |
+| **PESU Account** | Sign in once for Grades, Attendance and PESU Academy, refresh your data or sign out |
 | **Guide** | In-app documentation, feature walkthroughs, and support links |
 
 ### Presets Overview

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LogIn, LogOut, Eye, EyeOff, Loader2, ShieldCheck,
-  ArrowRight, Github, RefreshCw, ChevronDown, Check,
+  ArrowRight, Github, ChevronDown, Check,
 } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
 import { mapProfileToPreset } from '../utils/pesuMapping';
 import { clearPESUStorage, PESU_USERNAME_KEY, readFreshPESUStorage } from '../utils/pesuStorage';
+import { accountHref, MATERIALS_LINK, PAGES, SUBJECTS_FROM_ACADEMY } from '../constants/navigation';
+import AcademySyncButton from '../components/AcademySyncButton';
 import { PortalData } from '../components/PesuPortalData';
 import CourseMaterials from '../components/CourseMaterials';
 
@@ -87,51 +89,87 @@ function PasswordField({ id, value, onChange, disabled, show, onToggle, placehol
   );
 }
 
+function AcademySignInForm({ initialUsername, title, readOnly, isSigningIn, isSigningOut, portalError, errorMsg, onSubmit, onCancel }) {
+  const [username, setUsername] = useState(initialUsername);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const busy = isSigningIn || isSigningOut;
+
+  return (
+    <section className="panel panel-pad max-w-md">
+      <h2 className="text-base font-semibold">{title}</h2>
+      <form className="mt-4 space-y-4" onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(username.trim(), password);
+      }}>
+        <div>
+          <label htmlFor="pesu-username" className="label">SRN or PRN</label>
+          <input
+            id="pesu-username"
+            type="text"
+            autoComplete="username"
+            placeholder="e.g. PES1UG23CS001"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            readOnly={readOnly}
+            disabled={busy}
+            className="input"
+          />
+        </div>
+        <div>
+          <label htmlFor="pesu-password" className="label">Password</label>
+          <PasswordField
+            id="pesu-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={busy}
+            show={showPassword}
+            onToggle={() => setShowPassword((show) => !show)}
+            placeholder="Academy password"
+          />
+        </div>
+        {portalError && !isSigningIn && <p className="notice notice-info text-xs" role="status">{portalError}</p>}
+        {errorMsg && <p className="notice notice-bad text-xs" role="alert">{errorMsg}</p>}
+        <button type="submit" disabled={busy || !username.trim() || !password} className="btn btn-primary w-full">
+          {isSigningIn ? <><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</> : <><LogIn className="h-4 w-4" /> Sign in</>}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary w-full">Cancel</button>
+        )}
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-3">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Your session syncs when you open PESU Account, Attendance or PESU Academy. PESU may ask you to sign in again. You can sign out anytime, and the app never stores your password.</span>
+        </p>
+      </form>
+    </section>
+  );
+}
+
 export default function PesuAcademyTab({
-  shouldAutoSync, openMaterials, loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
+  account, onReturnFromAccount, openMaterials, academyResource, fromSubjects, loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
   pesuProfile: profile, setPesuProfile, portalData, setPortalData, lastSynced, setLastSynced,
   pesuSync,
 }) {
   const [username, setUsername] = useState(() => readFreshPESUStorage(PESU_USERNAME_KEY) || '');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [signInFor, setSignInFor] = useState(null);
+  const focusOnReturn = useRef(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [loadedPreset, setLoadedPreset] = useState('');
+  const [viewChoice, setViewChoice] = useState(null);
+  const [materialsSession, setMaterialsSession] = useState(0);
   const { sessionStatus, portalStatus, portalError, syncPortal, refreshPortal, resetPortalSync, cancelPortalSync } = pesuSync;
 
   const resetPESUView = useCallback(() => {
     resetPortalSync();
     setUsername('');
-    setPassword('');
-    setShowPassword(false);
-    setSignInFor(null);
     setPesuProfile(null);
     setPortalData(null);
     setLastSynced('');
     setErrorMsg('');
+    setLoadedPreset('');
+    setViewChoice(null);
   }, [resetPortalSync, setLastSynced, setPesuProfile, setPortalData]);
-
-  useEffect(() => {
-    if (!shouldAutoSync) return;
-
-    function refreshSavedSession() {
-      if (readFreshPESUStorage('pesu_profile')) refreshPortal();
-    }
-
-    function onPageShow(event) {
-      if (event.persisted) refreshSavedSession();
-    }
-
-    // Let React's development effect check finish before starting a request.
-    const startup = setTimeout(refreshSavedSession, 0);
-    window.addEventListener('pageshow', onPageShow);
-    return () => {
-      clearTimeout(startup);
-      window.removeEventListener('pageshow', onPageShow);
-    };
-  }, [refreshPortal, shouldAutoSync]);
 
   useEffect(() => {
     function onStorage(event) {
@@ -141,11 +179,8 @@ export default function PesuAcademyTab({
     }
 
     window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      cancelPortalSync();
-    };
-  }, [cancelPortalSync, resetPESUView]);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [resetPESUView]);
 
   const mapping = useMemo(() => (profile ? mapProfileToPreset(profile) : null), [profile]);
 
@@ -157,12 +192,15 @@ export default function PesuAcademyTab({
     });
   }, [profile]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!username.trim() || !password || isSigningIn) return;
+  const signInFor = profile ? account?.resource : undefined;
+  const returnHref = account?.returnHref;
+  const cancelHref = account?.cancelHref;
+  const signInTitle = PORTAL_SIGN_IN[signInFor]?.title
+    || (returnHref?.split('?')[0] === MATERIALS_LINK.href ? PORTAL_SIGN_IN.materials.title : 'Sign in to PESU Academy');
 
-    const user = username.trim();
-    const pass = password;
+  const handleSubmit = async (user, pass) => {
+    if (!user || !pass || isSigningIn) return;
+    const signInHash = window.location.hash;
     setIsSigningIn(true);
     setErrorMsg('');
 
@@ -170,11 +208,10 @@ export default function PesuAcademyTab({
       if (signInFor) {
         cancelPortalSync();
         const refreshed = await syncPortal(user, { password: pass, webResource: signInFor });
-        if (refreshed) {
-          setPassword('');
-          setShowPassword(false);
-          setSignInFor(null);
-          requestAnimationFrame(() => document.getElementById(PORTAL_SIGN_IN[signInFor].sectionId)?.focus());
+        if (refreshed && signInFor === 'materials') setMaterialsSession((session) => session + 1);
+        if (refreshed && returnHref && window.location.hash === signInHash) {
+          focusOnReturn.current = PORTAL_SIGN_IN[signInFor].sectionId;
+          onReturnFromAccount(returnHref);
         }
         return;
       }
@@ -197,8 +234,8 @@ export default function PesuAcademyTab({
         },
       });
       if (signedIn) {
-        setPassword('');
-        setShowPassword(false);
+        setMaterialsSession((session) => session + 1);
+        if (returnHref && window.location.hash === signInHash) onReturnFromAccount(returnHref);
       }
       trackEvent('pesu_login', { status: signedIn ? 'success' : 'failed' });
     } catch {
@@ -226,108 +263,64 @@ export default function PesuAcademyTab({
   };
 
   const handlePrefill = (presetName) => {
-    if (!presetName) return;
-    // loadPreset (from App) shows its own confirm before replacing subjects.
-    loadPreset(presetName);
+    if (!presetName || !loadPreset(presetName)) return;
     trackEvent('pesu_prefill', { preset_name: presetName });
-    setActiveTab('subjects');
+    if (fromSubjects) {
+      onReturnFromAccount(SUBJECTS_FROM_ACADEMY);
+      return;
+    }
+    setLoadedPreset(presetName);
   };
 
   const needsSignIn = sessionStatus === 'expired' || sessionStatus === 'sign-in-failed';
   const showSignIn = !profile || needsSignIn || !!signInFor;
   const isSyncing = portalStatus === 'loading';
   const hasCourseSemesters = Array.isArray(portalData?.attendance) && portalData.attendance.length > 0;
-  const focusMaterialsSignIn = openMaterials && showSignIn && !signInFor;
+  const initialView = !academyResource || ['materials', 'provisional'].includes(academyResource) ? 'results' : academyResource;
+  const activeView = viewChoice && viewChoice.section === academyResource ? viewChoice.view : initialView;
+  const requestedTool = openMaterials || academyResource === 'provisional' ? academyResource : activeView;
+  const accountSource = fromSubjects
+    ? { materials: 'subjects-materials', provisional: 'subjects-provisional' }[academyResource] || 'subjects'
+    : requestedTool === 'attendance' ? 'academy-attendance'
+      : requestedTool === 'results' && !academyResource ? 'pesu' : requestedTool;
 
   useEffect(() => {
-    if (!focusMaterialsSignIn) return;
-    const title = document.getElementById('pesu-sign-in-heading');
-    title?.focus({ preventScroll: true });
-    title?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }, [focusMaterialsSignIn]);
+    if (account || !focusOnReturn.current) return;
+    document.getElementById(focusOnReturn.current)?.focus();
+    focusOnReturn.current = null;
+  }, [account]);
 
   const openPortalSignIn = (section) => {
-    if (!showSignIn) setErrorMsg('');
-    setSignInFor(section);
-    requestAnimationFrame(() => document.getElementById('pesu-password')?.focus());
+    setErrorMsg('');
+    const source = fromSubjects ? { materials: 'subjects-materials', provisional: 'subjects-provisional' }[section] : undefined;
+    window.location.hash = accountHref(source, section);
   };
 
-  const cancelPortalSignIn = () => {
-    setPassword('');
-    setShowPassword(false);
+  const cancelSignIn = () => {
+    if (signInFor) focusOnReturn.current = `pesu-${signInFor}-sign-in`;
     setErrorMsg('');
-    setSignInFor(null);
-    document.getElementById(`pesu-${signInFor}-sign-in`)?.focus();
+    onReturnFromAccount(cancelHref);
   };
 
   return (
     <div className="space-y-4">
 
-      {showSignIn && (
-        <section className="panel panel-pad mx-auto max-w-md">
-          <h2 id="pesu-sign-in-heading" tabIndex={-1} className="scroll-mt-24 text-base font-semibold text-ink">
-            {PORTAL_SIGN_IN[signInFor]?.title || (openMaterials ? PORTAL_SIGN_IN.materials.title : 'Sign in to PESU Academy')}
-          </h2>
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <div>
-              <label htmlFor="pesu-username" className="label">SRN or PRN</label>
-              <input
-                id="pesu-username"
-                type="text"
-                autoComplete="username"
-                placeholder="e.g. PES1UG23CS001"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                readOnly={!!signInFor}
-                disabled={isSigningIn || isSigningOut}
-                className="input"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pesu-password" className="label">Password</label>
-              <PasswordField
-                id="pesu-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isSigningIn || isSigningOut}
-                show={showPassword}
-                onToggle={() => setShowPassword((s) => !s)}
-                placeholder="Your PESU Academy password"
-              />
-            </div>
-
-            {(needsSignIn || (signInFor && portalStatus === 'error')) && !isSigningIn && (
-              <p className="notice notice-info text-xs" role="status">{portalError}</p>
-            )}
-            {errorMsg && <div className="notice notice-bad text-xs" role="alert">{errorMsg}</div>}
-
-            <button
-              type="submit"
-              disabled={isSigningIn || isSigningOut || !username.trim() || !password}
-              className="btn btn-primary w-full"
-            >
-              {isSigningIn ? (
-                <><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</>
-              ) : (
-                <><LogIn className="h-4 w-4" /> Sign in</>
-              )}
-            </button>
-            {signInFor && !needsSignIn && (
-              <button type="button" onClick={cancelPortalSignIn} disabled={isSigningIn || isSigningOut} className="btn btn-secondary w-full">
-                Cancel
-              </button>
-            )}
-            <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-3">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>The app remembers your encrypted PESU session for up to 30 days and syncs when you open Attendance or PESU Academy. PESU may ask you to sign in sooner. You can sign out anytime, and the app never stores your password.</span>
-            </p>
-          </form>
-        </section>
+      {account && showSignIn && (
+        <AcademySignInForm
+          key={signInFor || username}
+          initialUsername={username}
+          title={signInTitle}
+          readOnly={!!signInFor}
+          isSigningIn={isSigningIn}
+          isSigningOut={isSigningOut}
+          portalError={needsSignIn || (signInFor && portalStatus === 'error') ? portalError : ''}
+          errorMsg={errorMsg}
+          onSubmit={handleSubmit}
+          onCancel={cancelHref ? cancelSignIn : undefined}
+        />
       )}
 
-      {profile && (
-        <>
+      {account && profile && (
           <section className="panel panel-pad">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -341,22 +334,22 @@ export default function PesuAcademyTab({
                   <span className="chip">Synced {formatLastSynced(lastSynced)}</span>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {!needsSignIn && (
-                  <button type="button" onClick={refreshPortal} disabled={isSyncing || isSigningIn || isSigningOut} className="btn btn-secondary btn-sm">
-                    {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                    {isSyncing ? 'Refreshing…' : 'Refresh'}
-                  </button>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!needsSignIn && <AcademySyncButton onSync={refreshPortal} syncing={isSyncing} disabled={isSigningIn || isSigningOut} />}
                 <button type="button" onClick={handleLogout} disabled={isSigningIn || isSigningOut} className="btn btn-secondary btn-sm">
                   <LogOut className="h-3.5 w-3.5" /> {isSigningOut ? 'Signing out…' : 'Sign out'}
                 </button>
+                {returnHref && !showSignIn && (
+                  <button type="button" onClick={() => onReturnFromAccount(returnHref)} className="btn btn-primary btn-sm">
+                    Continue
+                  </button>
+                )}
               </div>
             </div>
 
             {!showSignIn && errorMsg && <div className="notice notice-bad mb-3 text-xs" role="alert">{errorMsg}</div>}
             {!needsSignIn && portalStatus === 'error' && (
-              <p className="mb-3 text-xs text-ink-3">If it still doesn&apos;t update, sign out and back in.</p>
+              <p className="mb-3 text-xs text-ink-3" role="status">{portalError}</p>
             )}
 
             {presentFields.length > 0 ? (
@@ -372,9 +365,38 @@ export default function PesuAcademyTab({
               <p className="text-sm text-ink-3">Sign-in worked, but no profile details were returned.</p>
             )}
           </section>
+      )}
 
+      <div hidden={!!account} className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <AcademySyncButton
+          signInHref={!profile || needsSignIn ? accountHref(accountSource) : undefined}
+          onSync={refreshPortal}
+          syncing={isSyncing}
+          disabled={isSigningIn || isSigningOut}
+        />
+        {lastSynced && <span className="chip" role="status">Synced {formatLastSynced(lastSynced)}</span>}
+        {fromSubjects && <a href={PAGES.subjects.href} className="btn btn-ghost">Back to Subjects</a>}
+      </div>
+      {(!profile || needsSignIn) && (
+        <div className="notice notice-info flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{needsSignIn
+            ? 'Sign in again to refresh your PESU Academy data.'
+            : 'Use your PESU Academy account to access results, exam seating and course materials.'}</p>
+          <a href={accountHref(accountSource)} className="btn btn-primary btn-sm">
+            {needsSignIn ? 'Sign in again' : 'Sign in to PESU Academy'}
+          </a>
+        </div>
+      )}
+      {portalStatus === 'error' && !needsSignIn && (portalData || openMaterials) && (
+        <p className="notice notice-info text-xs" role="status">
+          {portalError}{portalData && ' Showing your last synced data.'}
+        </p>
+      )}
+      {profile && (
+        <>
           {hasCourseSemesters && !needsSignIn && !isSigningOut && (
-            <CourseMaterials key={username + lastSynced} username={username} semesters={portalData.attendance} onSignIn={openPortalSignIn} openOnArrival={openMaterials && !showSignIn} />
+            <CourseMaterials key={`${username}:${materialsSession}`} username={username} semesters={portalData.attendance} onSignIn={openPortalSignIn} openOnArrival={openMaterials && !account} />
           )}
           {openMaterials && !hasCourseSemesters && !showSignIn && (
             <p className="notice notice-info text-sm" role="status">
@@ -383,15 +405,16 @@ export default function PesuAcademyTab({
           )}
 
           {/* Academic data */}
-          <section id="academic-data-section" className="pt-2">
-            <h2 className="text-base font-semibold text-ink">Your academic data</h2>
+          <section className="pt-2">
+            <h2 className="mb-2 text-base font-semibold text-ink">Your academic data</h2>
             <p className="mb-4 mt-1 text-sm text-ink-2">
               To fill in your ISA marks automatically, open Results and choose &ldquo;Import marks to calculator&rdquo;.
             </p>
-            {portalData && portalStatus === 'error' && !needsSignIn && (
-              <p className="notice notice-info mb-3 text-xs" role="status">{portalError} Showing your last synced data.</p>
-            )}
             <PortalData
+              key={academyResource || 'overview'}
+              initialSection={academyResource}
+              view={activeView}
+              onViewChange={(view) => setViewChoice({ section: academyResource, view })}
               status={portalData ? 'success' : portalStatus}
               data={portalData}
               error={portalError}
@@ -422,6 +445,11 @@ export default function PesuAcademyTab({
               </summary>
             <div className="w-full space-y-2 rounded-md border border-line bg-surface p-3">
               <p className="text-sm text-ink-2">{mapping?.message}</p>
+              {loadedPreset && (
+                <p className="text-sm text-good" role="status">
+                  Loaded {loadedPreset}. <a href={SUBJECTS_FROM_ACADEMY} className="underline">View in Subjects</a>
+                </p>
+              )}
 
               {mapping?.status === 'matched' && (
                 <button type="button" onClick={() => handlePrefill(mapping.presetName)} className="btn btn-primary">
@@ -468,6 +496,7 @@ export default function PesuAcademyTab({
           from the PESU Developer Group. Academic data comes from PESU Academy’s website and mobile app API. This is an unofficial tool and is not affiliated with or endorsed by PES University.
         </p>
       </section>
+      </div>
     </div>
   );
 }

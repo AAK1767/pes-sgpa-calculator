@@ -116,7 +116,7 @@ export default function GuideTab({ onOpenToffee }) {
           </Topic>
 
           <Topic title="PESU Academy sign-in and result import">
-            <p>Sign in with your PESU Academy details to fetch your profile, timetable, attendance, calendar and subject list.</p>
+            <p>Open <a className="text-accent underline" href="#/account">PESU Account</a> to sign in and fetch your profile, timetable, attendance, calendar and subject list.</p>
             <p>Result import maps your marks into the calculator in one click, which saves typing and avoids mistakes.</p>
           </Topic>
 

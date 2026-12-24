@@ -2,10 +2,21 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { CalendarView } from '../components/PesuPortalData';
 import InteractiveAttendancePlanner from '../components/InteractiveAttendancePlanner';
+import AcademySyncButton from '../components/AcademySyncButton';
+import { accountHref } from '../constants/navigation';
+import { jumpToTool } from '../utils/toolNavigation';
 import {
   filterAttendanceCalendar,
   filterAttendanceCalendarForDisplay,
 } from '../utils/attendanceProjection';
+
+const MANUAL_CALCULATORS = [
+  ['mode-1-details', 'Current attendance'],
+  ['mode-2-details', 'Classes left'],
+  ['attendance-miss-impact', 'Effect of missing classes'],
+  ['attendance-semester-total', 'Semester total'],
+  ['attendance-weekly', 'Classes per week'],
+];
 
 function Chevron() {
   return <ChevronDown className="chev" />;
@@ -38,7 +49,7 @@ function NumberField({ label, value, onChange, placeholder }) {
 
 function Section({ id, title, hint, children, open }) {
   return (
-    <details id={id} className="disclosure panel" open={open}>
+    <details id={id} className="disclosure panel tool-anchor" open={open}>
       <summary className="p-4">
         <span className="text-left">
           <span className="block text-sm font-semibold text-ink">{title}</span>
@@ -74,6 +85,7 @@ export default function AttendanceTab({
   portalData,
   pesuSync,
   lastSynced,
+  fromAcademy,
   setActiveTab,
   subjects,
   marks,
@@ -81,6 +93,7 @@ export default function AttendanceTab({
   const hasSavedProfile = !!pesuProfile;
   const { sessionStatus, portalStatus, portalError, refreshPortal } = pesuSync;
   const needsSignIn = sessionStatus === 'expired' || sessionStatus === 'sign-in-failed';
+  const signInHref = accountHref(fromAcademy ? 'attendance-from-academy' : 'attendance');
   const activeAttendanceSemester = portalData?.attendance?.[0]?.semester;
   const attendanceCalendar = filterAttendanceCalendar(portalData?.calendar, activeAttendanceSemester);
   const displayAttendanceCalendar = filterAttendanceCalendarForDisplay(
@@ -93,6 +106,11 @@ export default function AttendanceTab({
       timeStyle: 'short',
     })
     : '';
+  React.useEffect(() => {
+    if (!fromAcademy) return;
+    document.getElementById('mode-2-details').open = true;
+    jumpToTool('mode-1-details');
+  }, [fromAcademy]);
 
   const sendToAttendancePlanner = ({ total, attended, classesLeft }) => {
     setAttendanceStatusMode((prev) => ({
@@ -125,6 +143,24 @@ export default function AttendanceTab({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-col items-start gap-2">
+        <AcademySyncButton
+          signInHref={!hasSavedProfile || needsSignIn ? signInHref : undefined}
+          onSync={refreshPortal}
+          syncing={portalStatus === 'loading'}
+        />
+        {hasSavedProfile && !needsSignIn && portalData && formattedLastSynced && (
+          <p className="text-xs text-ink-3" role="status">Last synced {formattedLastSynced}</p>
+        )}
+        <select aria-label="Jump to calculator" defaultValue="" className="input min-h-[44px] w-auto max-w-full" onChange={(event) => {
+          const id = event.currentTarget.value;
+          event.currentTarget.value = '';
+          if (id) jumpToTool(id);
+        }}>
+          <option value="" disabled>Jump to calculator</option>
+          {MANUAL_CALCULATORS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </div>
       {hasSavedProfile && needsSignIn && (
         <div className="notice notice-info flex flex-wrap items-center justify-between gap-3 text-sm">
           <div role="status">
@@ -133,7 +169,7 @@ export default function AttendanceTab({
               <p className="mt-1 text-xs text-ink-3">Showing saved PESU data from {formattedLastSynced}.</p>
             )}
           </div>
-          <a href="#/pesu" className="btn btn-secondary btn-sm">Sign in again</a>
+          <a href={signInHref} className="btn btn-secondary btn-sm">Sign in again</a>
         </div>
       )}
 
@@ -141,22 +177,16 @@ export default function AttendanceTab({
         <p className="notice notice-info text-sm" role="status">{portalError}</p>
       )}
 
-      {hasSavedProfile && !needsSignIn && portalData && formattedLastSynced && (
-        <p className="text-xs text-ink-3">Last synced {formattedLastSynced}</p>
-      )}
-
       <InteractiveAttendancePlanner
         portalData={portalData && { ...portalData, calendar: attendanceCalendar }}
         key={JSON.stringify([pesuProfile?.srn || pesuProfile?.prn || '', activeAttendanceSemester, portalData?.calendar?.calendar?.start])}
         lastSynced={lastSynced}
         portalDataIdentity={portalData}
-        onRefresh={needsSignIn ? undefined : refreshPortal}
-        isSyncing={portalStatus === 'loading'}
+        signInHref={signInHref}
         pesuProfile={pesuProfile}
         username={pesuProfile?.srn || pesuProfile?.prn || ''}
         calcSubjects={subjects}
         calcMarks={marks}
-        setActiveTab={setActiveTab}
         onSendToPlanner={sendToAttendancePlanner}
         bufferPercent={attendanceStatusMode.bufferPercent}
         setBufferPercent={(val) => setAttendanceStatusMode((prev) => ({ ...prev, bufferPercent: val }))}
@@ -164,6 +194,7 @@ export default function AttendanceTab({
 
       {/* Current attendance */}
       <Section id="mode-1-details" title="Current attendance" hint="Your attendance now, and how many classes you can miss in a row" open={!hasSavedProfile}>
+        {fromAcademy && <a href="#/pesu/attendance" className="btn btn-ghost">Back to Academy attendance</a>}
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             label="Classes held so far"
@@ -300,7 +331,7 @@ export default function AttendanceTab({
       </Section>
 
       {/* Miss impact */}
-      <Section title="Effect of missing classes" hint="Enter how many you'll miss to see your new percentage">
+      <Section id="attendance-miss-impact" title="Effect of missing classes" hint="Enter how many you'll miss to see your new percentage">
         <p className="text-xs text-ink-3">{baseline}</p>
         <div className="max-w-[260px]">
           <NumberField
@@ -337,7 +368,7 @@ export default function AttendanceTab({
       </Section>
 
       {/* Semester total */}
-      <Section title="Semester total" hint="Enter the total classes in the semester to plan your misses">
+      <Section id="attendance-semester-total" title="Semester total" hint="Enter the total classes in the semester to plan your misses">
         <p className="text-xs text-ink-3">{baselineWithBuffer}</p>
         <div className="max-w-[260px]">
           <NumberField
@@ -367,7 +398,7 @@ export default function AttendanceTab({
       </Section>
 
       {/* Weekly */}
-      <Section title="Classes per week" hint="Enter weeks left and classes per week to plan your misses">
+      <Section id="attendance-weekly" title="Classes per week" hint="Enter weeks left and classes per week to plan your misses">
         <p className="text-xs text-ink-3">{baselineWithBuffer}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <NumberField

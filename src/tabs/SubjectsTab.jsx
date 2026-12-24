@@ -2,6 +2,7 @@ import React from 'react';
 import { markMaximum } from '../utils/calculations';
 import SubjectGradeExplorer from '../components/SubjectGradeExplorer';
 import SavedExamPlans from '../components/SavedExamPlans';
+import { accountHref, MATERIALS_FROM_SUBJECTS, RESULTS_FROM_SUBJECTS } from '../constants/navigation';
 import {
   Settings, ChevronDown, Undo2, Redo2,
   Download, Upload, Eraser, Plus,
@@ -169,6 +170,7 @@ export default function SubjectsTab({
   applyCustomTemplate,
   applyGradingSchemeToAll,
   pesuProfile,
+  fromAcademy,
   layout = 'classic',
   sgpa = 0,
   targetSgpa = 0,
@@ -180,21 +182,7 @@ export default function SubjectsTab({
   const [presetGroup, setPresetGroup] = React.useState('Cycles');
   const [presetSearch, setPresetSearch] = React.useState('');
 
-  const handlePesuImport = () => {
-    if (!isLoggedIn) {
-      setActiveTab('pesu');
-    } else {
-      // First ensure user is on the PESU tab
-      setActiveTab('pesu');
-      // Delay to allow DOM update of tab transition
-      setTimeout(() => {
-        const section = document.getElementById('academic-data-section');
-        if (section) {
-          section.scrollIntoView({ behavior: 'smooth' });
-        }
-      }, 100);
-    }
-  };
+  const importHref = isLoggedIn ? RESULTS_FROM_SUBJECTS : accountHref('subjects');
 
   const planRows = (view === 'plans' ? subjects : []).map(sub => {
     const scheme = sub.customGradeMap || GradeMap;
@@ -247,12 +235,13 @@ export default function SubjectsTab({
 
   return (
     <div className="space-y-4">
-      <SemesterSummary sgpa={sgpa} targetSgpa={targetSgpa} totalCredits={totalCredits} gradeDistribution={gradeDistribution}
-        GradeMap={GradeMap} count={subjects.length} startedCount={startedCount} semesterName={semesterName} sgpaRange={sgpaRange} />
       <div className="view-switch" role="group" aria-label="Subject workspace">
         <button type="button" aria-pressed={view === 'marks'} onClick={() => setView('marks')}>Enter marks</button>
         <button type="button" aria-pressed={view === 'plans'} onClick={() => setView('plans')}><Calculator className="h-4 w-4" />Quick SGPA calculator</button>
       </div>
+      {fromAcademy && <a className="btn btn-ghost" href="#/pesu/results">Back to Academy results</a>}
+      <SemesterSummary sgpa={sgpa} targetSgpa={targetSgpa} totalCredits={totalCredits} gradeDistribution={gradeDistribution}
+        GradeMap={GradeMap} count={subjects.length} startedCount={startedCount} semesterName={semesterName} sgpaRange={sgpaRange} />
       {view === 'marks' && <>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
@@ -316,10 +305,9 @@ export default function SubjectsTab({
           </div>
         </details>
 
-        <button type="button" onClick={handlePesuImport} className="btn btn-ghost btn-sm shrink-0 text-ink-2" title="Optional: fill in subjects from your PESU Academy account">
-          <LogIn className="h-3.5 w-3.5" />
-          {isLoggedIn ? 'Import from PESU' : 'PESU sign-in'}
-        </button>
+        <a href={importHref} className="btn btn-ghost btn-sm shrink-0">
+          <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> Import from PESU
+        </a>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" onClick={undo} disabled={undoStack.length === 0} className="btn btn-secondary" aria-label="Undo" title="Undo (Ctrl+Z)">
             <Undo2 className="h-4 w-4" /> <span className="hidden sm:inline">Undo</span>
@@ -770,12 +758,12 @@ export default function SubjectsTab({
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
           <FolderOpen className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
           <div>
-            <h2 id="course-materials-heading" className="text-base font-semibold">PESU Academy course materials</h2>
+            <h2 id="course-materials-heading" className="text-base font-semibold">PESU Academy course materials (slides, notes)</h2>
             <p className="mt-0.5 text-sm text-ink-2">Download slides, notes and question banks. Practise MCQs and check your answers.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <a href="#/pesu/materials" className="btn btn-primary">
+          <a href={MATERIALS_FROM_SUBJECTS} className="btn btn-primary">
             Open course materials <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>
           <a href="/course-materials.html" className="btn btn-ghost !px-1.5">How it works</a>

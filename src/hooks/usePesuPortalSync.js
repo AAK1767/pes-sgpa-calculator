@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { trackEvent } from '../utils/analytics';
 import { PESU_USERNAME_KEY, retainSavedPortalData } from '../utils/pesuStorage';
 
@@ -80,6 +80,8 @@ export function usePesuPortalSync({ hasProfile, setLastSynced, setPortalData }) 
     setPortalStatus('idle');
     setPortalError('');
   }, [cancelPortalSync]);
+
+  useEffect(() => cancelPortalSync, [cancelPortalSync]);
 
   return { sessionStatus, portalStatus, portalError, syncPortal, refreshPortal, resetPortalSync, cancelPortalSync };
 }

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown,
-  RefreshCw, Send, Edit2, RotateCcw, LogIn,
+  Send, Edit2, RotateCcw, LogIn,
 } from 'lucide-react';
 import {
   buildAttendancePlan, parseNonNegativeInt,
@@ -67,9 +67,7 @@ export default function InteractiveAttendancePlanner({
   username = '',
   lastSynced,
   calcSubjects,
-  onRefresh,
-  isSyncing,
-  setActiveTab,
+  signInHref,
   bufferPercent,
   setBufferPercent,
   onSendToPlanner,
@@ -329,10 +327,10 @@ export default function InteractiveAttendancePlanner({
         <p className="mt-1 max-w-xl text-sm text-ink-2">
           Sign in with PESU Academy to see attendance for every subject, a semester calendar and projections from your own timetable. You can still use the calculators below without signing in.
         </p>
-        <button type="button" onClick={() => setActiveTab('pesu')} className="btn btn-primary mt-4">
+        <a href={signInHref} className="btn btn-primary mt-4">
           <LogIn className="h-4 w-4" />
           Sign in to PESU Academy
-        </button>
+        </a>
       </section>
     );
   }
@@ -350,13 +348,6 @@ export default function InteractiveAttendancePlanner({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {onRefresh && (
-              <button type="button" onClick={onRefresh} disabled={isSyncing} className="btn btn-secondary btn-sm">
-                <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                {isSyncing ? 'Refreshing…' : 'Refresh from PESU'}
-              </button>
-            )}
-
             {Object.keys(manualOverrides).length > 0 && (
               <button type="button" onClick={resetOverrides} className="btn btn-ghost btn-sm">
                 <RotateCcw className="h-3.5 w-3.5" /> Undo my edits
@@ -540,7 +531,7 @@ export default function InteractiveAttendancePlanner({
       </details>
 
       {/* Calendar */}
-      <details className="disclosure panel" open>
+      <details className="disclosure panel">
         <summary className="p-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-ink">
             <CalendarIcon className="h-4 w-4 text-ink-3" />

@@ -3,7 +3,7 @@ import { ChevronDown, Download, FolderOpen } from 'lucide-react';
 import McqPractice from './McqPractice';
 import { prepareContent } from '../utils/mcqContent';
 
-const heading = 'Course materials (combine slides, notes, QB, QA, MCQs)';
+const heading = 'Course materials (slides, notes) & MCQs';
 
 function saveDownload(blob, name) {
   const anchor = document.createElement('a');
@@ -50,10 +50,7 @@ export default function CourseMaterials({ username, onSignIn, semesters, openOnA
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
     if (!openOnArrival) return;
-    const panel = materials.current;
-    panel.open = true;
-    panel.querySelector('summary').focus({ preventScroll: true });
-    panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+    materials.current.open = true;
   }, [openOnArrival]);
 
   function resetFiles(clearSelection = true) {
@@ -300,8 +297,7 @@ export default function CourseMaterials({ username, onSignIn, semesters, openOnA
       <summary className="panel-pad !text-ink" title={heading}>
         <span className="flex min-w-0 items-center gap-2 text-base font-semibold">
           <FolderOpen size={18} className="shrink-0" aria-hidden="true" />
-          <span className="sm:hidden">Course materials</span>
-          <span className="hidden min-w-0 break-words sm:inline">{heading}</span>
+          <span className="min-w-0 break-words">{heading}</span>
         </span>
         <ChevronDown className="chev" aria-hidden="true" />
       </summary>

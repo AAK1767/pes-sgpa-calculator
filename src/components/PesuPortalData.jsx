@@ -1,6 +1,6 @@
 import React, { useId, useState, useMemo } from 'react';
 import {
-  CalendarDays, CalendarRange, ClipboardList, Award, Armchair, Clock, RefreshCw,
+  CalendarDays, CalendarRange, ClipboardList, Award, Armchair, Clock,
   Loader2, Users, Send, Download, ChevronDown, ChevronRight, Check, AlertTriangle,
 } from 'lucide-react';
 import {
@@ -10,6 +10,8 @@ import { buildAttendanceProjection } from '../utils/attendanceProjection';
 import { parseSemester } from '../utils/pesuMapping';
 import { buildImportPlan, summarizeGrades } from '../utils/resultsImport';
 import PesuSeatingInfo from './PesuSeatingInfo';
+import AcademySyncButton from './AcademySyncButton';
+import { SUBJECTS_FROM_ACADEMY } from '../constants/navigation';
 
 function fmtTime(t) {
   if (!t) return '';
@@ -536,8 +538,9 @@ function ResultsImportPanel({ finalSem, provisionalSem, subjects, marks, onImpor
       </button>
 
       {done > 0 ? (
-        <p className="mt-2 inline-flex items-center gap-1 text-sm text-good">
-          <Check className="h-4 w-4" /> Imported {done} subject{done === 1 ? '' : 's'}. Check the Subjects page; you can undo it there.
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-good" role="status">
+          <Check className="h-4 w-4" /> Imported {done} subject{done === 1 ? '' : 's'}.
+          <a href={SUBJECTS_FROM_ACADEMY} className="font-medium underline underline-offset-4">View or undo in Subjects</a>
         </p>
       ) : (
         <p className="mt-2 flex items-center gap-1 text-xs text-ink-3">
@@ -594,6 +597,7 @@ function FinalResults({ final, provisional, subjects, marks, onImportResults }) 
       {cur.esaDescription && <p className="mb-3 text-xs text-ink-3">{cur.esaDescription}</p>}
       <GradeDistribution subjects={cur.subjects} />
       <ResultsImportPanel
+        key={cur.semester ?? sel}
         finalSem={cur}
         provisionalSem={provSem}
         subjects={subjects}
@@ -667,8 +671,8 @@ function ProvisionalResults({ provisional }) {
   );
 }
 
-function ResultsView({ results, subjects, marks, onImportResults, onSignInFor }) {
-  const [mode, setMode] = useState('final');
+function ResultsView({ results, subjects, marks, onImportResults, onSignInFor, initialMode }) {
+  const [mode, setMode] = useState(initialMode);
   if (!results || results.error) return <EmptyNote>No results were found for your account.</EmptyNote>;
   const hasProvisional = Array.isArray(results.provisional);
   const needsProvisionalSignIn = !hasProvisional || !!results.provisionalSavedAt;
@@ -809,8 +813,7 @@ const TABS = [
   { key: 'calendar', label: 'Calendar', Icon: CalendarRange },
 ];
 
-export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, onSendToPlanner, subjects, marks, onImportResults, onSignInFor }) {
-  const [view, setView] = useState('results');
+export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, onSendToPlanner, subjects, marks, onImportResults, onSignInFor, initialSection, view, onViewChange }) {
   const tabListId = useId();
 
   function moveTab(event, index) {
@@ -822,7 +825,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
     else return;
     event.preventDefault();
     const key = TABS[next].key;
-    setView(key);
+    onViewChange(key);
     document.getElementById(`${tabListId}-${key}`).focus();
   }
 
@@ -851,9 +854,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
           {' '}Your profile and the preset detection above still work.
         </p>
         {canRetry ? (
-          <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm">
-            <RefreshCw className="h-3.5 w-3.5" /> Try again
-          </button>
+          <AcademySyncButton onSync={onRetry} syncing={isSyncing} label="Try again" />
         ) : (
           <p className="text-xs text-ink-3">Sign in again to retry.</p>
         )}
@@ -877,7 +878,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
               aria-controls={`${tabListId}-panel`}
               aria-selected={view === tab.key}
               tabIndex={view === tab.key ? 0 : -1}
-              onClick={() => setView(tab.key)}
+              onClick={() => onViewChange(tab.key)}
               onKeyDown={(event) => moveTab(event, index)}
               className={`inline-flex min-h-11 min-w-0 shrink-0 flex-col items-center justify-center gap-1 border-b-2 px-0.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-offset-[-2px] sm:flex-row sm:gap-1.5 sm:whitespace-nowrap sm:px-3 sm:text-sm ${view === tab.key
                 ? 'border-accent text-ink'
@@ -918,6 +919,7 @@ export function PortalData({ status, data, error, onRetry, canRetry, isSyncing, 
       {view === 'results' && (
         <div id="results-section" tabIndex={-1}>
           <ResultsView
+            initialMode={initialSection === 'provisional' ? 'provisional' : 'final'}
             results={data?.results}
             subjects={subjects}
             marks={marks}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AcademySyncButton from './AcademySyncButton';
 import { nextSeatingChange, orderSeatingExams } from '../utils/seatingInfo';
 
 const EMPTY_ENTRIES = [];
@@ -67,9 +68,7 @@ export default function PesuSeatingInfo({ seating, onSignInFor, onRetry, isSynci
       {seating?.error && onRetry && (
         <div className="notice notice-info flex flex-wrap items-center justify-between gap-3 text-xs">
           <p>Couldn’t load seating info from PESU Academy.</p>
-          <button type="button" onClick={onRetry} disabled={isSyncing} className="btn btn-secondary btn-sm">
-            {isSyncing ? 'Refreshing…' : 'Try again'}
-          </button>
+          <AcademySyncButton onSync={onRetry} syncing={isSyncing} label="Try again" />
         </div>
       )}
       {scheduled.length > 0 && <ExamList exams={scheduled} />}

@@ -7,10 +7,11 @@ import { trackEvent, setUserProperties } from './utils/analytics';
 import { getCalculatorPresetName, getImportedPesuPreset, getPesuPresetAnalytics } from './utils/pesuAnalytics';
 import { isRecord, makeBackup, readBackup, restoreBackup } from './utils/backup';
 import { clearPESUStorage, isPESUCacheFresh, readFreshPESUStorage } from './utils/pesuStorage';
-import { AppHeader, MobileNav } from './components/AppNav';
+import { AppHeader, GradeNav, MobileNav } from './components/AppNav';
+import StudentHome from './components/StudentHome';
 import { ToffeeModal, FeedbackModal } from './components/SupportModals';
 import RouteContent from './components/RouteContent';
-import { NAV_ITEMS } from './constants/navigation';
+import { MATERIALS_LINK, PAGES, SUBJECTS_FROM_ACADEMY, isGradePage, resolveRoute } from './constants/navigation';
 
 import {
   seWeights,
@@ -61,12 +62,6 @@ const CIE_L1_NAMES = new Set([
 const DEFAULT_TARGET_SGPA = 9;
 const DEFAULT_PRESET_NAME = 'Physics Cycle';
 const SCORE_FIELDS = ['isa1', 'isa2', 'assignment', 'lab', 'esa'];
-
-function currentTab() {
-  const hash = window.location.hash.replace('#/', '');
-  if (hash === 'pesu/materials') return 'pesu';
-  return hash === 'guide/materials' ? 'guide' : hash;
-}
 
 export default function PES_Universal_Calculator() {
   const reportedPesuPresets = useRef(new Set());
@@ -273,15 +268,31 @@ export default function PES_Universal_Calculator() {
   const [marksOnlySubject, setMarksOnlySubject] = useState(null);
   const pendingMarkInput = useRef(null);
 
-  const [activeTab, setActiveTab] = useState(() => {
-    const hash = currentTab();
-    const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
-    return validTabs.includes(hash) ? hash : 'subjects';
-  });
+  const [route, setRoute] = useState(() => resolveRoute(window.location.hash));
+  const { id: activeTab } = route;
+  const openMaterials = route.academyResource === 'materials';
+  const isAcademyPage = activeTab === 'pesu' || activeTab === 'account';
   const [hasOpenedAcademy, setHasOpenedAcademy] = useState(() => (
-    activeTab === 'attendance' || activeTab === 'pesu' || Boolean(pesuProfile)
+    isAcademyPage || Boolean(pesuProfile)
   ));
-  const [openMaterials, setOpenMaterials] = useState(() => window.location.hash === '#/pesu/materials');
+  const { refreshPortal } = pesuSync;
+
+  useEffect(() => {
+    if (!['account', 'attendance', 'pesu'].includes(activeTab)) return;
+    const refreshSavedSession = () => {
+      if (readFreshPESUStorage('pesu_profile')) refreshPortal();
+    };
+    const handlePageShow = (event) => {
+      if (event.persisted) refreshSavedSession();
+    };
+    // Wait through React's development effect replay before sending a request.
+    const startup = route.skipRefresh ? undefined : setTimeout(refreshSavedSession, 0);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      clearTimeout(startup);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [activeTab, refreshPortal, route.skipRefresh]);
 
   const updateTargetSgpa = (value) => {
     targetSgpaEditTab.current = activeTab;
@@ -290,29 +301,23 @@ export default function PES_Universal_Calculator() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = currentTab();
-      setOpenMaterials(window.location.hash === '#/pesu/materials');
-      const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
-      if (validTabs.includes(hash)) {
-        if (hash === 'attendance' || hash === 'pesu') setHasOpenedAcademy(true);
-        setActiveTab(hash);
-      } else {
-        // Redirection fix: Update hash in address bar if it is invalid or empty
-        window.location.hash = '#/subjects';
-      }
+      const next = resolveRoute(window.location.hash);
+      if (next.id === 'account' || next.id === 'pesu') setHasOpenedAcademy(true);
+      setRoute(next);
+      mainRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     };
 
     window.addEventListener('hashchange', handleHashChange);
-
-    // Redirect if empty or invalid hash on mount
-    const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
-    const currentHash = currentTab();
-    if (!validTabs.includes(currentHash)) {
-      window.location.hash = '#/subjects';
-    }
-
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  const replaceToolRoute = (href) => {
+    window.history.replaceState(null, '', href);
+    setRoute({ ...resolveRoute(href), skipRefresh: true });
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   const openMarkInput = (subjectId, field) => {
     pendingMarkInput.current = `subject-mark-${subjectId}-${field}`;
@@ -513,7 +518,7 @@ export default function PES_Universal_Calculator() {
     if (classesLeft != null) {
       setAttendanceClassesLeftMode({ classesLeft: String(classesLeft) });
     }
-    window.location.hash = '#/attendance';
+    window.location.hash = '#/attendance?from=pesu';
   };
 
   // Turn a create/rebuild item from the results plan into a calculator subject
@@ -616,15 +621,8 @@ export default function PES_Universal_Calculator() {
     }
 
     if (count === 0) return 0;
-    // Land the student on the Subjects tab to see the result. We set the tab
-    // state directly and sync the URL with history.replaceState (a method call,
-    // not a `location.hash =` assignment — the latter trips the React Compiler
-    // lint rule here), so the address bar and back button stay correct.
     setSubjectView('marks');
-    setActiveTab('subjects');
-    if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', '#/subjects');
-    }
+    if (route.fromSubjects) replaceToolRoute(SUBJECTS_FROM_ACADEMY);
     return count;
   };
 
@@ -883,6 +881,7 @@ export default function PES_Universal_Calculator() {
       setShuffledResults(null);
 
       trackPresetLoad(presetName, 'selection', SemesterPresets[presetName].length);
+      return true;
     }
   };
 
@@ -1679,7 +1678,7 @@ export default function PES_Universal_Calculator() {
     border: 'border-line',
   };
 
-  const activeNav = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
+  const activeNav = PAGES[activeTab];
 
   return (
     <div className="app-frame min-h-screen bg-canvas pb-24 font-sans text-ink lg:pb-8">
@@ -1708,24 +1707,25 @@ export default function PES_Universal_Calculator() {
         onFeedback={(event) => setFeedbackTrigger(event.currentTarget)}
       />
 
-      <main id="main-content" ref={mainRef} tabIndex={-1} className="scroll-mt-14">
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="scroll-mt-14 focus:outline-none">
       {/* Keep Academy mounted after its first use so syncing and tab state persist. */}
-      <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${activeTab === 'pesu' ? '' : 'hidden'}`}>
-        {activeTab === 'pesu' && (
+      <div className={`mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8 ${isAcademyPage ? '' : 'hidden'}`}>
+        {isAcademyPage && (
           <div className="page-heading">
             <h1 className="page-title">{activeNav.title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-2">
-              {openMaterials
-                ? 'Download slides, notes and question banks, or practise MCQs from your courses.'
-                : activeNav.blurb}
+              {openMaterials ? MATERIALS_LINK.blurb : activeNav.blurb}
             </p>
           </div>
         )}
         {hasOpenedAcademy && (
-          <RouteContent title="PESU Academy">
+          <RouteContent title="PESU Academy tools">
             <PesuAcademyTab
-              shouldAutoSync={activeTab === 'attendance' || activeTab === 'pesu'}
+              account={activeTab === 'account' ? route : null}
+              onReturnFromAccount={replaceToolRoute}
               openMaterials={openMaterials}
+              academyResource={route.academyResource}
+              fromSubjects={route.fromSubjects}
               themeClasses={themeClasses}
               loadPreset={loadPreset}
               setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}
@@ -1749,12 +1749,15 @@ export default function PES_Universal_Calculator() {
         key={activeTab}
         className="route-content mx-auto max-w-[1040px] px-4 py-6 md:px-6 md:py-8"
       >
-        {activeTab !== 'pesu' && (
+        {!isAcademyPage && (
           <div className="page-heading">
             <h1 className="page-title">{activeNav.title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-ink-2">{activeNav.blurb}</p>
+            {activeNav.blurb && <p className="mt-1 max-w-2xl text-sm text-ink-2">{activeNav.blurb}</p>}
           </div>
         )}
+
+        {isGradePage(activeTab) && <GradeNav activeTab={activeTab} />}
+        {activeTab === 'home' && <StudentHome />}
 
         <RouteContent title={activeNav.title}>
         {/* ==================== SUBJECTS TAB ==================== */}
@@ -1815,6 +1818,7 @@ export default function PES_Universal_Calculator() {
             applyCustomTemplate={applyCustomTemplate}
             applyGradingSchemeToAll={applyGradingSchemeToAll}
             layout={effectiveLayout}
+            fromAcademy={route.fromAcademy}
             sgpa={sgpa}
             targetSgpa={targetSgpa}
             pesuProfile={pesuProfile}
@@ -1902,6 +1906,7 @@ export default function PES_Universal_Calculator() {
             portalData={portalData}
             pesuSync={pesuSync}
             lastSynced={lastSynced}
+            fromAcademy={route.fromAcademy}
             subjects={subjects}
             marks={marks}
             setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}
@@ -1941,8 +1946,11 @@ export default function PES_Universal_Calculator() {
               </button>
             </p>
           )}
-          <a className="mb-2 inline-block text-accent underline" href="/calculator-guide.html">Calculator formulas and examples</a>
-          <p>PES SGPA Calculator v1.2.0 · Made by AAK · © Dec 2026</p>
+          <div className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-accent underline">
+            {activeTab !== 'guide' && activeTab !== 'home' && <a href={PAGES.guide.href} className="lg:hidden">Guide</a>}
+            <a href="/calculator-guide.html">Calculator formulas and examples</a>
+          </div>
+          <p>PESU Calculator v1.5.0 · Made by AAK · © Dec 2026</p>
           <button
             type="button"
             onClick={(event) => setToffeeTrigger(event.currentTarget)}
