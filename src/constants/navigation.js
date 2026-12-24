@@ -6,7 +6,8 @@ import {
 export const PAGES = {
   home: {
     id: 'home', label: 'Home', icon: House, href: '#/',
-    title: 'Student tools',
+    title: 'PESU Perch',
+    blurb: 'Formerly PESU Calculator (PESU Calci). Calculate SGPA and CGPA, plan attendance, and find PESU Academy slides and notes.',
   },
   subjects: {
     id: 'subjects', label: 'Subjects', icon: BookOpen, href: '#/subjects',

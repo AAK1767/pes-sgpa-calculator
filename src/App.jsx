@@ -678,7 +678,7 @@ export default function PES_Universal_Calculator() {
   useEffect(() => {
     trackEvent('page_view', {
       page_path: '/' + activeTab,
-      page_title: `PESU Calc - ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}`,
+      page_title: `${PAGES.home.title} - ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}`,
       page_location: window.location.href
     });
   }, [activeTab]);
@@ -1950,7 +1950,7 @@ export default function PES_Universal_Calculator() {
             {activeTab !== 'guide' && activeTab !== 'home' && <a href={PAGES.guide.href} className="lg:hidden">Guide</a>}
             <a href="/calculator-guide.html">Calculator formulas and examples</a>
           </div>
-          <p>PESU Calculator v1.5.0 · Made by AAK · © Dec 2026</p>
+          <p>{PAGES.home.title} · Formerly PESU Calculator · v1.5.0 · Made by AAK · © Dec 2026</p>
           <button
             type="button"
             onClick={(event) => setToffeeTrigger(event.currentTarget)}

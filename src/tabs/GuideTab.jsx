@@ -158,10 +158,10 @@ export default function GuideTab({ onOpenToffee }) {
             </p>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href="https://github.com/aak1767/pes-sgpa-calculator" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+            <a href="https://github.com/AAK1767/pesu-perch" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
               <Github className="h-4 w-4" /> Source code
             </a>
-            <a href="https://github.com/aak1767/pes-sgpa-calculator/blob/main/CALCULATION_GUIDE.md" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+            <a href="https://github.com/AAK1767/pesu-perch/blob/main/CALCULATION_GUIDE.md" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
               <BookOpen className="h-4 w-4" /> Calculation guide
             </a>
             <a href="https://github.com/AAK1767/PESUClaw/releases/latest" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">

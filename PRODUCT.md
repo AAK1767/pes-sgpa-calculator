@@ -8,7 +8,7 @@ web
 
 ## Users
 
-PES University students use PESU Calculator throughout the semester to estimate grades, plan attendance, and get things done in PESU Academy. Students at other colleges can use the manual calculator with editable subjects, assessment weights, and grading schemes.
+PES University students use PESU Perch throughout the semester to estimate grades, plan attendance, and get things done in PESU Academy. Students at other colleges can use the manual calculator with editable subjects, assessment weights, and grading schemes.
 
 ## Product Purpose
 
@@ -16,7 +16,7 @@ Give students one place to work out where they stand, plan what to do next, and 
 
 ## Positioning
 
-PESU Calculator is an independent companion for PES University students. It combines PES-specific grading and semester presets, attendance projections based on a student's timetable and academic calendar, and Academy workflows for results, exam seating, and course materials. Manual entry supports the core calculations without requiring an Academy account.
+PESU Perch is an independent companion for PES University students. It combines PES-specific grading and semester presets, attendance projections based on a student's timetable and academic calendar, and Academy workflows for results, exam seating, and course materials. Manual entry supports the core calculations without requiring an Academy account.
 
 ## Operating Context
 
@@ -34,7 +34,7 @@ PESU Calculator is an independent companion for PES University students. It comb
 
 ## Brand Commitments
 
-Use PESU Calculator as the product name. The app is unofficial and independent of PES University. Use familiar student terminology such as ISA, ESA, SGPA, CGPA, and PESU Academy where it identifies a real assessment, measure, or service.
+Use PESU Perch as the product name and refer to PESU Calculator as the former name when introducing the rebrand. The app is unofficial and independent of PES University. Use familiar student terminology such as ISA, ESA, SGPA, CGPA, and PESU Academy where it identifies a real assessment, measure, or service.
 
 ## Evidence on Hand
 

@@ -267,8 +267,7 @@
 
 .app-rail { display: none; }
 .brand-icon {
-  display: inline-grid; place-items: center; width: 32px; height: 32px;
-  background: #194d40; color: #eff9ee; border-radius: 9px;
+  display: block; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
 }
 .page-heading { margin-bottom: 1.25rem; }
 .page-title {
@@ -374,7 +373,6 @@
     overflow-y: auto;
   }
   .rail-brand { display: flex; align-items: center; gap: .65rem; padding: .15rem .35rem 1.5rem; font-weight: 650; }
-  .rail-brand .brand-icon { background: #d9efbe; color: #203b2f; }
   .rail-links { display: grid; gap: .3rem; }
   .rail-links a { display: flex; align-items: center; gap: .85rem; padding: .75rem .85rem; border-radius: .55rem; color: #d2e4da; }
   .rail-links a:hover { background: #235144; }

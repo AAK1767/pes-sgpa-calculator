@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-23T15:38:07.264Z",
-  "title": "Design System: PESU Calculator",
+  "title": "Design System: PESU Perch",
   "extensions": {
     "colorMeta": {
       "canvas": {
@@ -539,7 +539,7 @@
   ],
   "narrative": {
     "northStar": "Semester planner",
-    "overview": "PESU Calculator has the feel of a semester planner. Georgia headings sit above paper-toned surfaces, fine dividers, and compact tools. The forest-green desktop rail gives grades, attendance, and PESU Academy a consistent place in the app.\n\nFor future refinements, bring more of the dashboard structure into each page. Make key results easier to scan, keep related controls close together, and use the desktop rail as a consistent anchor. Keep the planner’s paper-like surfaces and restrained color.",
+    "overview": "PESU Perch has the feel of a semester planner. Georgia headings sit above paper-toned surfaces, fine dividers, and compact tools. The forest-green desktop rail gives grades, attendance, and PESU Academy a consistent place in the app.\n\nFor future refinements, bring more of the dashboard structure into each page. Make key results easier to scan, keep related controls close together, and use the desktop rail as a consistent anchor. Keep the planner’s paper-like surfaces and restrained color.",
     "keyCharacteristics": [
       "Serif page titles and compact system-sans controls.",
       "Flat, bordered panels with a subtle accent wash on the semester summary.",

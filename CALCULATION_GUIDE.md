@@ -1,6 +1,6 @@
-# 🎓 PES Universal SGPA Calculator — Detailed Calculation Guide
+# PESU Perch Calculation Guide
 
-This guide provides a comprehensive breakdown of the formulas, scaling rules, rounding mechanisms, and algorithms used to perform calculations across all tabs of the PES Universal SGPA Calculator.
+This guide covers the formulas, scaling rules, rounding, and algorithms used by the grade calculators and attendance planner in PESU Perch.
 
 ---
 

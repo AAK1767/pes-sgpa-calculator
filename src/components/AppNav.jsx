@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, MessageSquare, Moon, Sun, LayoutGrid, List, Contrast } from 'lucide-react';
+import { MessageSquare, Moon, Sun, LayoutGrid, List, Contrast } from 'lucide-react';
 import { GRADE_PAGES, MAIN_NAV, PAGES, isGradePage } from '../constants/navigation';
 
 function currentSection(section, activeTab) {
@@ -14,7 +14,10 @@ export function AppHeader({ activeTab, sgpa, partial, targetSgpa, theme, onToggl
   return (
     <>
     <aside className="app-rail">
-      <a href={PAGES.home.href} className="rail-brand"><span className="brand-icon"><BookOpen size={22} aria-hidden="true" /></span><span>PESU Calculator</span></a>
+      <a href={PAGES.home.href} className="rail-brand">
+        <img src="/logo.png" alt="" width="32" height="32" className="brand-icon" />
+        <span>{PAGES.home.title}</span>
+      </a>
       <nav aria-label="Main navigation" className="rail-links">
         {MAIN_NAV.map(item => <a key={item.id} href={item.href} aria-current={currentSection(item.id, activeTab)}>
           <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{item.label}
@@ -34,8 +37,9 @@ export function AppHeader({ activeTab, sgpa, partial, targetSgpa, theme, onToggl
     </aside>
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1040px] items-center justify-between gap-3 px-4 md:px-6">
-        <a href={PAGES.home.href} className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:hidden" aria-label="PESU Calculator home">
-          <span className="brand-icon shrink-0"><BookOpen size={18} aria-hidden="true" /></span><span className="sm:hidden">PESU</span><span className="hidden sm:inline">PESU Calculator</span>
+        <a href={PAGES.home.href} className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:hidden" aria-label={`${PAGES.home.title} home`}>
+          <img src="/logo.png" alt="" width="32" height="32" className="brand-icon" />
+          <span className="truncate">{PAGES.home.title}</span>
         </a>
         <span className="hidden text-sm font-medium text-ink-2 lg:block">{PAGES[activeTab].label}</span>
         <div className="flex shrink-0 items-center gap-1.5">

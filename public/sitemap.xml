@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://pes-sgpa-calculator.vercel.app/</loc>
+    <loc>https://pesu-perch.vercel.app/</loc>
   </url>
   <url>
-    <loc>https://pes-sgpa-calculator.vercel.app/calculator-guide.html</loc>
+    <loc>https://pesu-perch.vercel.app/calculator-guide.html</loc>
   </url>
   <url>
-    <loc>https://pes-sgpa-calculator.vercel.app/course-materials.html</loc>
+    <loc>https://pesu-perch.vercel.app/course-materials.html</loc>
   </url>
 </urlset>

@@ -67,11 +67,11 @@ export default defineConfig({
         // Keep the MCQ exporter cached so a loaded quiz can still be exported offline.
         globIgnores: ['**/index.html', '**/materialExport-*.js'],
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+      includeAssets: ['logo.png', 'favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'PESU Grade Calculator',
-        short_name: 'PESU Calc',
-        description: 'Calculate SGPA, CGPA & Attendance Offline',
+        name: 'PESU Perch',
+        short_name: 'PESU Perch',
+        description: 'SGPA and CGPA calculators, attendance planning, and PESU Academy tools.',
         theme_color: '#ffffff',
         start_url: '/',
         display: 'standalone',

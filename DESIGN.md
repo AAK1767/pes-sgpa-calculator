@@ -1,5 +1,5 @@
 ---
-name: "PESU Calculator"
+name: "PESU Perch"
 description: "A paper-toned semester planner with a dashboard layout."
 colors:
   canvas: "#f5f6f0"
@@ -135,13 +135,13 @@ components:
     padding: "clamp(1rem, 2.4vw, 1.75rem)"
 ---
 
-# Design System: PESU Calculator
+# Design System: PESU Perch
 
 ## Overview
 
 **Creative North Star — Semester planner**
 
-PESU Calculator has the feel of a semester planner. Georgia headings sit above paper-toned surfaces, fine dividers, and compact tools. The forest-green desktop rail gives grades, attendance, and PESU Academy a consistent place in the app.
+PESU Perch has the feel of a semester planner. Georgia headings sit above paper-toned surfaces, fine dividers, and compact tools. The forest-green desktop rail gives grades, attendance, and PESU Academy a consistent place in the app.
 
 For future refinements, bring more of the dashboard structure into each page. Make key results easier to scan, keep related controls close together, and use the desktop rail as a consistent anchor. Keep the planner’s paper-like surfaces and restrained color.
 

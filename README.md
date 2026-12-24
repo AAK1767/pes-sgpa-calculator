@@ -1,4 +1,4 @@
-# 🎓 PES Universal SGPA Calculator
+# PESU Perch
 
 <div align="center">
 
@@ -7,10 +7,10 @@
 ![TailwindCSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
 [![License](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)](LICENSE)
 
-**A powerful, offline-first SGPA/CGPA calculator built for PES University students.**
-*Also works for VTU, IIT, and any custom grading scheme!*
+**SGPA and CGPA calculators, attendance planning, and PESU Academy tools for PES University students.**
+*Formerly PESU Calculator (PESU Calci). The grade calculators also support VTU, IIT, and custom grading schemes.*
 
-[Live Demo](https://pes-sgpa-calculator.vercel.app) · [Course Materials & MCQ Practice](https://pes-sgpa-calculator.vercel.app/course-materials.html) · [Report Bug](https://github.com/aak1767/pes-sgpa-calculator/issues) · [Request Feature](https://github.com/aak1767/pes-sgpa-calculator/issues)
+[Live site](https://pesu-perch.vercel.app) · [Course Materials & MCQ Practice](https://pesu-perch.vercel.app/course-materials.html) · [Report Bug](https://github.com/AAK1767/pesu-perch/issues) · [Request Feature](https://github.com/AAK1767/pesu-perch/issues)
 
 </div>
 
@@ -114,8 +114,8 @@
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/aak1767/pes-sgpa-calculator.git
-   cd pes-sgpa-calculator
+   git clone https://github.com/AAK1767/pesu-perch.git
+   cd pesu-perch
    ```
 
 2. **Install dependencies**
@@ -139,6 +139,8 @@
 npm run build
 npm run preview  # Preview the build locally
 ```
+
+Before deploying the domain change, add `pesu-perch.vercel.app` to the existing Vercel project under **Settings → Domains** and confirm it serves the site. Keep `pes-sgpa-calculator.vercel.app` attached so the permanent redirect in `vercel.json` can forward existing links.
 
 ---
 
