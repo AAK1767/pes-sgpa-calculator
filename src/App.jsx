@@ -64,6 +64,7 @@ const SCORE_FIELDS = ['isa1', 'isa2', 'assignment', 'lab', 'esa'];
 
 function currentTab() {
   const hash = window.location.hash.replace('#/', '');
+  if (hash === 'pesu/materials') return 'pesu';
   return hash === 'guide/materials' ? 'guide' : hash;
 }
 
@@ -280,6 +281,7 @@ export default function PES_Universal_Calculator() {
   const [hasOpenedAcademy, setHasOpenedAcademy] = useState(() => (
     activeTab === 'attendance' || activeTab === 'pesu' || Boolean(pesuProfile)
   ));
+  const [openMaterials, setOpenMaterials] = useState(() => window.location.hash === '#/pesu/materials');
 
   const updateTargetSgpa = (value) => {
     targetSgpaEditTab.current = activeTab;
@@ -289,6 +291,7 @@ export default function PES_Universal_Calculator() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = currentTab();
+      setOpenMaterials(window.location.hash === '#/pesu/materials');
       const validTabs = ['subjects', 'analysis', 'reverse', 'attendance', 'cgpa', 'pesu', 'guide'];
       if (validTabs.includes(hash)) {
         if (hash === 'attendance' || hash === 'pesu') setHasOpenedAcademy(true);
@@ -1712,7 +1715,9 @@ export default function PES_Universal_Calculator() {
           <div className="page-heading">
             <h1 className="page-title">{activeNav.title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-2">
-              {pesuProfile ? 'View your timetable, attendance, results and course materials.' : activeNav.blurb}
+              {openMaterials
+                ? 'Download slides, notes and question banks, or practise MCQs from your courses.'
+                : activeNav.blurb}
             </p>
           </div>
         )}
@@ -1720,6 +1725,7 @@ export default function PES_Universal_Calculator() {
           <RouteContent title="PESU Academy">
             <PesuAcademyTab
               shouldAutoSync={activeTab === 'attendance' || activeTab === 'pesu'}
+              openMaterials={openMaterials}
               themeClasses={themeClasses}
               loadPreset={loadPreset}
               setActiveTab={(tab) => { window.location.hash = `#/${tab}`; }}

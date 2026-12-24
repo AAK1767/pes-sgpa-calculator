@@ -10,7 +10,7 @@
 **A powerful, offline-first SGPA/CGPA calculator built for PES University students.**
 *Also works for VTU, IIT, and any custom grading scheme!*
 
-[Live Demo](https://pes-sgpa-calculator.vercel.app) · [Report Bug](https://github.com/aak1767/pes-sgpa-calculator/issues) · [Request Feature](https://github.com/aak1767/pes-sgpa-calculator/issues)
+[Live Demo](https://pes-sgpa-calculator.vercel.app) · [Course Materials & MCQ Practice](https://pes-sgpa-calculator.vercel.app/course-materials.html) · [Report Bug](https://github.com/aak1767/pes-sgpa-calculator/issues) · [Request Feature](https://github.com/aak1767/pes-sgpa-calculator/issues)
 
 </div>
 
@@ -66,6 +66,8 @@
 - **CGPA Target Planner** - Plan required future SGPAs to reach a target CGPA
 
 ### 🎓 PESU Academy Portal Integration
+- **Course Materials** - Download slides, notes, assignments, question banks and answers from your courses. Merge PDFs or keep the originals in a ZIP.
+- **MCQ Practice** - Practise by unit, check your answers in the browser and export a PDF with PESU's answer key.
 - **Direct Portal Sync** - Log in with your PESU Academy credentials to fetch live profile, timetable, attendance, and academic events
 - **Automatic Refresh** - The calculator syncs when you open Attendance or PESU Academy, including on reload. A PESU mobile refresh token can keep attendance, timetable, calendar, ISA marks, and published results syncing for up to 30 days.
 - **Seating Info** - View exam dates, times, blocks, and terminals from the PESU web portal. Current and upcoming exams stay above completed exams.

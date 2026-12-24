@@ -6,7 +6,7 @@ import {
   Settings, ChevronDown, Undo2, Redo2,
   Download, Upload, Eraser, Plus,
   Trash2, RotateCcw, Target, Activity, Zap, AlertTriangle,
-  LogIn, Calculator,
+  LogIn, Calculator, ArrowRight, FolderOpen,
 } from 'lucide-react';
 
 const isFilled = (v) => v !== '' && v !== undefined && v !== null && !Number.isNaN(parseFloat(v));
@@ -766,7 +766,22 @@ export default function SubjectsTab({
         </div>
       </div>
 
-      {/* PESU Academy shortcut + how-to */}
+      <section aria-labelledby="course-materials-heading" className="panel panel-pad flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+          <FolderOpen className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+          <div>
+            <h2 id="course-materials-heading" className="text-base font-semibold">PESU Academy course materials</h2>
+            <p className="mt-0.5 text-sm text-ink-2">Download slides, notes and question banks. Practise MCQs and check your answers.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <a href="#/pesu/materials" className="btn btn-primary">
+            Open course materials <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </a>
+          <a href="/course-materials.html" className="btn btn-ghost !px-1.5">How it works</a>
+        </div>
+      </section>
+
       <div className="panel panel-pad flex items-center justify-between gap-3">
         <details className="disclosure min-w-0 flex-1">
           <summary>

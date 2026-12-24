@@ -24,7 +24,7 @@ function describeCourse(row, subjects) {
   return { ...row, code, name: [title, code].filter(Boolean).join(' · ') || raw };
 }
 
-export default function CourseMaterials({ username, onSignIn, semesters }) {
+export default function CourseMaterials({ username, onSignIn, semesters, openOnArrival }) {
   const [semester, setSemester] = useState('');
   const [courses, setCourses] = useState([]);
   const [course, setCourse] = useState('');
@@ -46,7 +46,15 @@ export default function CourseMaterials({ username, onSignIn, semesters }) {
   const [progress, setProgress] = useState(null);
   const job = useRef(null);
   const cache = useRef(new Map());
+  const materials = useRef(null);
   useEffect(() => () => job.current?.abort(), []);
+  useEffect(() => {
+    if (!openOnArrival) return;
+    const panel = materials.current;
+    panel.open = true;
+    panel.querySelector('summary').focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [openOnArrival]);
 
   function resetFiles(clearSelection = true) {
     if (clearSelection) {
@@ -288,7 +296,7 @@ export default function CourseMaterials({ username, onSignIn, semesters }) {
   }
   const matches = file => (file.name + ' ' + file.lesson).toLowerCase().includes(filter.trim().toLowerCase());
   return (
-    <details className="panel disclosure scroll-mt-24 text-sm text-ink" id="materials-section" tabIndex={-1}>
+    <details ref={materials} className="panel disclosure scroll-mt-24 text-sm text-ink" id="materials-section" tabIndex={-1}>
       <summary className="panel-pad !text-ink" title={heading}>
         <span className="flex min-w-0 items-center gap-2 text-base font-semibold">
           <FolderOpen size={18} className="shrink-0" aria-hidden="true" />

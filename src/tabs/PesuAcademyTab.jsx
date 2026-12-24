@@ -88,7 +88,7 @@ function PasswordField({ id, value, onChange, disabled, show, onToggle, placehol
 }
 
 export default function PesuAcademyTab({
-  shouldAutoSync, loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
+  shouldAutoSync, openMaterials, loadPreset, setActiveTab, onSendToPlanner, subjects, marks, onImportResults,
   pesuProfile: profile, setPesuProfile, portalData, setPortalData, lastSynced, setLastSynced,
   pesuSync,
 }) {
@@ -236,6 +236,15 @@ export default function PesuAcademyTab({
   const needsSignIn = sessionStatus === 'expired' || sessionStatus === 'sign-in-failed';
   const showSignIn = !profile || needsSignIn || !!signInFor;
   const isSyncing = portalStatus === 'loading';
+  const hasCourseSemesters = Array.isArray(portalData?.attendance) && portalData.attendance.length > 0;
+  const focusMaterialsSignIn = openMaterials && showSignIn && !signInFor;
+
+  useEffect(() => {
+    if (!focusMaterialsSignIn) return;
+    const title = document.getElementById('pesu-sign-in-heading');
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [focusMaterialsSignIn]);
 
   const openPortalSignIn = (section) => {
     if (!showSignIn) setErrorMsg('');
@@ -256,7 +265,9 @@ export default function PesuAcademyTab({
 
       {showSignIn && (
         <section className="panel panel-pad mx-auto max-w-md">
-          <h2 className="text-base font-semibold text-ink">{PORTAL_SIGN_IN[signInFor]?.title || 'Sign in to PESU Academy'}</h2>
+          <h2 id="pesu-sign-in-heading" tabIndex={-1} className="scroll-mt-24 text-base font-semibold text-ink">
+            {PORTAL_SIGN_IN[signInFor]?.title || (openMaterials ? PORTAL_SIGN_IN.materials.title : 'Sign in to PESU Academy')}
+          </h2>
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
               <label htmlFor="pesu-username" className="label">SRN or PRN</label>
@@ -362,8 +373,13 @@ export default function PesuAcademyTab({
             )}
           </section>
 
-          {Array.isArray(portalData?.attendance) && portalData.attendance.length > 0 && !needsSignIn && !isSigningOut && (
-            <CourseMaterials key={username + lastSynced} username={username} semesters={portalData.attendance} onSignIn={openPortalSignIn} />
+          {hasCourseSemesters && !needsSignIn && !isSigningOut && (
+            <CourseMaterials key={username + lastSynced} username={username} semesters={portalData.attendance} onSignIn={openPortalSignIn} openOnArrival={openMaterials && !showSignIn} />
+          )}
+          {openMaterials && !hasCourseSemesters && !showSignIn && (
+            <p className="notice notice-info text-sm" role="status">
+              {isSyncing ? 'Loading your course semesters…' : 'Your course semesters are unavailable. Refresh your PESU Academy data to try again.'}
+            </p>
           )}
 
           {/* Academic data */}

@@ -33,7 +33,7 @@ export const NAV_ITEMS = [
   {
     id: 'pesu', label: 'PESU Academy', short: 'PESU', icon: GraduationCap,
     title: 'PESU Academy',
-    blurb: 'Sign in to pull attendance, marks and results from the portal.',
+    blurb: 'Sync attendance and results, download course materials and practise MCQs.',
   },
   {
     id: 'guide', label: 'Guide', short: 'Guide', icon: HelpCircle,
