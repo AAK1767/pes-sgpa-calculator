@@ -1,6 +1,12 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "pes-sgpa-calculator\\.vercel\\.app" }],
+      "destination": "https://pesu-perch.vercel.app/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "pes-sgpa-calculator\\.vercel\\.app" }],
       "destination": "https://pesu-perch.vercel.app/:path*",
